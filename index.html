@@ -14,8 +14,8 @@
       } catch (_) { /* El modo claro sigue disponible si el navegador bloquea el almacenamiento. */ }
     })();
   </script>
-  <meta name="description" content="Gestión administrativa de tareas operacionales y contables." />
-  <title>Gestión Administrativa | Dashboard</title>
+  <meta name="description" content="Gestor de tareas por categorías, con subtareas y barras de progreso." />
+  <title>Gestor de Tareas | Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -27,7 +27,7 @@
   <div class="app-gate" id="app-gate" role="status" aria-live="polite">
     <div class="app-gate-card">
       <span class="app-gate-spinner" aria-hidden="true"></span>
-      <h2>Gestión Administrativa</h2>
+      <h2>Gestor de Tareas</h2>
       <p id="app-gate-message">Comprobando tu sesión y cargando tus tareas…</p>
       <button class="button button-primary hidden" id="app-gate-retry" type="button">Reintentar conexión</button>
       <a class="button button-quiet hidden" id="app-gate-signin" href="login.html">Volver al inicio de sesión</a>
@@ -38,7 +38,7 @@
     <aside class="sidebar">
       <a class="brand" href="#dashboard" aria-label="Ir al dashboard">
         <span class="brand-symbol"><span></span><span></span><span></span></span>
-        <span class="brand-name">GESTIÓN<span>ADMINISTRATIVA</span></span>
+        <span class="brand-name">GESTOR<span>DE TAREAS</span></span>
       </a>
       <div class="sidebar-section-label">ESPACIO DE TRABAJO</div>
       <nav class="side-nav" aria-label="Navegación principal">
@@ -54,7 +54,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="storage-status" id="cloud-status"><span class="status-dot"></span><span id="cloud-status-text">Conectando con Supabase…</span></div>
-        <div class="sidebar-version">CONTROL DE TAREAS · V4.7.1</div>
+        <div class="sidebar-version">CONTROL DE TAREAS · V5.0</div>
         <button class="logout-button" id="logout-button" type="button">Cerrar sesión</button>
       </div>
     </aside>
@@ -89,18 +89,8 @@
                 <div class="overview-total"><strong id="overall-percent">0%</strong><span id="overall-detail">0 de 0 tareas completadas</span></div>
               </div>
               <div class="overview-progress-track" role="progressbar" aria-label="Progreso global" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="overall-progress"><div class="overview-progress-fill" id="overall-progress-fill"></div></div>
-              <div class="group-progress-grid">
-                <div class="group-progress-item">
-                  <div class="group-progress-copy"><span class="group-progress-name"><i class="group-dot operational-dot"></i>Operacional</span><strong id="operational-percent">0%</strong></div>
-                  <div class="mini-progress-track"><div class="mini-progress-fill" id="operational-progress-fill"></div></div>
-                  <span class="group-progress-detail" id="operational-detail">0 de 0 completadas</span>
-                </div>
-                <div class="group-progress-item">
-                  <div class="group-progress-copy"><span class="group-progress-name"><i class="group-dot accounting-dot"></i>Contabilidad</span><strong id="accounting-percent">0%</strong></div>
-                  <div class="mini-progress-track"><div class="mini-progress-fill" id="accounting-progress-fill"></div></div>
-                  <span class="group-progress-detail" id="accounting-detail">0 de 0 completadas</span>
-                </div>
-              </div>
+              <!-- Se rellena desde app.js: las dos categorías con más tareas pendientes. -->
+              <div class="group-progress-grid" id="overview-categories"></div>
             </section>
 
             <section class="analytics-card dashboard-top-card dashboard-risk-card" aria-label="Resumen de urgencias">
@@ -165,7 +155,7 @@
             </div>
             <form class="dashboard-quick-add-form" id="dashboard-quick-add-form">
               <select class="dashboard-quick-category" id="dashboard-quick-category" aria-label="Seleccionar categoría" required>
-                <option value="">Seleccionar destino</option>
+                <option value="">Seleccionar categoría</option>
               </select>
               <input class="dashboard-quick-name" id="dashboard-quick-name" type="text" maxlength="120" placeholder="Nombre de la tarea..." aria-label="Nombre de la tarea" autocomplete="off" required />
               <input class="dashboard-quick-date" id="dashboard-quick-date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" aria-label="Fecha de referencia DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" required />
@@ -173,50 +163,16 @@
             </form>
           </section>
 
-          <!-- DASHBOARD PRINCIPAL: Operacional ocupa dos tercios; Contabilidad queda en una columna vertical independiente a la derecha. -->
-          <div class="dashboard-main-grid" id="group-sections">
-            <section class="group-section operational-panel" data-group-id="operacional">
-              <header class="group-section-header">
-                <div class="group-heading-main"><span class="group-heading-mark operational-mark"></span><div><h2>Operacional</h2><p id="operational-summary">0 categorías · 0 tareas</p></div></div>
-                <div class="group-heading-actions">
-                  <button class="add-category-inline" type="button" data-add-category="operacional" title="Crear categoría operacional">+ Categoría</button>
-                  <span class="group-completion" id="operational-completion">0%</span>
-                  <button class="collapse-group-button" type="button" data-collapse-group="operacional" aria-expanded="true" title="Minimizar Operacional"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-                </div>
-              </header>
-              <div class="category-grid" id="operacional-categories" data-category-container="operacional"></div>
-            </section>
-
-            <section class="group-section accounting-panel" data-group-id="contabilidad">
-              <header class="group-section-header">
-                <div class="group-heading-main"><span class="group-heading-mark accounting-mark"></span><div><h2>Contabilidad</h2><p id="accounting-summary">0 tareas</p></div></div>
-                <div class="group-heading-actions">
-                  <span class="group-completion" id="accounting-completion">0%</span>
-                  <button class="collapse-group-button" type="button" data-collapse-group="contabilidad" aria-expanded="true" title="Minimizar Contabilidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-                </div>
-              </header>
-              <!-- Progreso agregado de Contabilidad: completadas respecto del total activo. -->
-              <div class="accounting-progress-wrap">
-                <div class="accounting-progress-track" id="accounting-panel-progress" role="progressbar" aria-label="Progreso de Contabilidad" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                  <div class="accounting-progress-fill" id="accounting-panel-progress-fill"></div>
-                </div>
-                <span class="accounting-progress-detail" id="accounting-panel-progress-detail">0 de 0 completadas</span>
+          <!-- TABLERO: todas las categorías que crea el usuario, en el orden que él elige (arrastrando). -->
+          <section class="group-section categories-panel" id="categories-board" aria-label="Categorías">
+            <header class="group-section-header">
+              <div class="group-heading-main"><span class="group-heading-mark categories-mark"></span><div><h2>Categorías</h2><p id="categories-summary">0 categorías · 0 tareas</p></div></div>
+              <div class="group-heading-actions">
+                <button class="button button-primary board-add-category" type="button" data-open-category>+ Nueva categoría</button>
               </div>
-              <div class="accounting-list" id="contabilidad-list" aria-label="Tareas de contabilidad"></div>
-            </section>
-          </div>
-        </section>
-
-        <!-- ÁREA INTERNA OCULTA: compatibilidad con utilidades heredadas; la gestión visible ocurre en el Dashboard. -->
-        <section id="tasks-view" class="tasks-view hidden" aria-hidden="true">
-          <button id="add-category-open" type="button" hidden></button>
-          <button id="add-task-open" type="button" hidden></button>
-          <span id="tasks-total-count">0</span><span id="tasks-pending-count">0</span><span id="tasks-completed-count">0</span><span id="tasks-risk-count">0</span>
-          <input id="task-search-input" type="search" />
-          <select id="task-group-filter"><option value="all">Todas</option><option value="operacional">Operacional</option><option value="contabilidad">Contabilidad</option></select>
-          <select id="task-category-filter"><option value="all">Todas</option></select>
-          <select id="task-status-filter"><option value="all">Todos</option><option value="pending">Pendientes</option><option value="completed">Completadas</option></select>
-          <ul id="task-manager-list"></ul><div id="task-manager-empty" class="hidden"></div>
+            </header>
+            <div class="category-grid" id="category-grid"></div>
+          </section>
         </section>
 
         <!-- ARCHIVADOS: historial con categoría, fecha objetivo, finalización y archivo. -->
@@ -229,97 +185,57 @@
     </div>
   </div>
 
-  <!-- PLANTILLAS: tarjetas del dashboard, filas y registros archivados. -->
+  <!-- PLANTILLAS: tarjeta de categoría y registros archivados. Las tareas y subtareas se dibujan desde app.js. -->
   <template id="category-template">
     <article class="category-card">
       <header class="category-card-header">
         <div class="category-title-area"><span class="category-icon"></span><div class="category-title-copy"><h3 class="category-title"></h3><p class="category-meta"></p></div></div>
-        <div class="category-header-trailing"><span class="category-priority-indicators"></span><button class="category-drag-handle" type="button" draggable="true" title="Arrastrar para mover u ordenar categoría" aria-label="Arrastrar categoría">⠿</button></div>
+        <div class="category-header-trailing">
+          <span class="category-priority-indicators"></span>
+          <button class="task-action category-edit-button" type="button" data-action="edit-category" title="Editar categoría" aria-label="Editar categoría"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>
+          <button class="task-action category-collapse-button" type="button" data-action="toggle-category" aria-expanded="true" title="Minimizar categoría" aria-label="Minimizar categoría"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <span class="category-drag-handle" role="button" tabindex="0" draggable="true" title="Arrastrar para ordenar (o usa las flechas del teclado)" aria-label="Reordenar categoría: arrastra o usa las flechas del teclado">⠿</span>
+        </div>
       </header>
-      <div class="category-progress-row">
-        <div class="category-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="category-progress-fill"></div></div>
-        <span class="category-percent">0%</span>
+      <div class="category-body">
+        <div class="category-progress-row">
+          <div class="category-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="category-progress-fill"></div></div>
+          <span class="category-percent">0%</span>
+        </div>
+        <div class="category-summary-line"><span class="category-pending-count">0 pendientes</span><span class="category-completed-count">0 hechas</span></div>
+        <ul class="category-task-preview task-list" aria-label="Tareas de la categoría"></ul>
       </div>
-      <div class="category-summary-line"><span class="category-pending-count">0 pendientes</span><span class="category-completed-count">0 hechas</span></div>
-      <ul class="category-task-preview task-list" aria-label="Tareas de la categoría"></ul>
-
     </article>
   </template>
 
-  <template id="accounting-task-template">
-    <li class="accounting-task-row task-item" draggable="true">
-      <span class="task-drag-handle accounting-drag-handle" aria-hidden="true" title="Arrastrar tarea">⠿</span>
-      <label class="task-main accounting-task-main">
-        <input class="task-checkbox" type="checkbox" />
-        <span class="custom-checkbox" aria-hidden="true"><span>✓</span></span>
-        <span class="accounting-task-copy"><strong class="task-name accounting-task-name"></strong><small class="accounting-task-subtitle"></small></span>
-      </label>
-      <div class="accounting-task-trailing"><span class="dashboard-task-date"></span><span class="task-urgency-icon hidden" role="img" aria-label=""></span><button class="task-action edit-task-button" type="button" title="Editar tarea" aria-label="Editar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="task-action archive-task-button" type="button" title="Archivar tarea" aria-label="Archivar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 12h6"/></svg></button></div>
-    </li>
-  </template>
-
-  <template id="task-template">
-    <li class="task-item" draggable="true">
-      <span class="task-drag-handle" aria-hidden="true" title="Arrastrar para reordenar o mover esta tarea">⠿</span>
-      <label class="task-main"><input class="task-checkbox" type="checkbox" /><span class="custom-checkbox" aria-hidden="true"><span>✓</span></span><span class="task-name"></span></label>
-      <div class="task-details"><div class="task-date-row"><span class="task-date-label"></span><span class="task-urgency-icon hidden" role="img" aria-label=""><svg class="urgency-symbol urgency-yellow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 22 20.4H2L12 3.6Z"/><path d="M12 9v5.2M12 17.5h.01"/></svg><svg class="urgency-symbol urgency-red-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 7.8v8.4L12 21l-9-4.8V7.8L12 3Z"/><path d="M12 8v5.5M12 17h.01"/></svg></span></div><span class="task-completed-at"></span></div>
-      <div class="task-actions"><button class="task-action edit-task-button" type="button" title="Editar tarea" aria-label="Editar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="task-action archive-task-button" type="button" title="Archivar tarea" aria-label="Archivar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 12h6"/></svg></button></div>
-    </li>
-  </template>
-
-  <template id="task-manager-row-template">
-    <li class="task-manager-row">
-      <div class="manager-task-cell"><span class="manager-drag-handle" draggable="true" title="Arrastrar tarea" aria-hidden="true">⠿</span><div class="manager-task-copy"><strong class="manager-task-title"></strong><small class="manager-task-completed"></small></div></div>
-      <div class="manager-category-cell"><span class="manager-area-pill"></span><strong class="manager-category-name"></strong></div>
-      <div class="manager-date-cell"></div>
-      <div class="manager-risk-cell"><span class="manager-risk-icon hidden" role="img" aria-label=""></span></div>
-      <label class="manager-status-cell"><input class="manager-task-checkbox" type="checkbox" /><span class="manager-status-text">Pendiente</span></label>
-      <div class="manager-actions-cell"><button class="task-action manager-edit-button" type="button" title="Editar tarea" aria-label="Editar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="task-action manager-archive-button" type="button" title="Archivar tarea" aria-label="Archivar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 12h6"/></svg></button></div>
-    </li>
-  </template>
-
   <template id="archive-category-template">
-    <section class="archive-category"><header class="archive-category-header"><div><h2 class="archive-category-title"></h2><p class="archive-category-group"></p></div><span class="archive-category-count"></span></header><ul class="archived-list"></ul></section>
+    <section class="archive-category"><header class="archive-category-header"><div><h2 class="archive-category-title"></h2><p class="archive-category-group" hidden></p></div><span class="archive-category-count"></span></header><ul class="archived-list"></ul></section>
   </template>
   <template id="archived-task-template">
     <li class="archived-item"><div class="archived-task-main"><strong class="archived-name"></strong><span class="archived-date"></span><span class="archived-completion"></span></div><div class="archived-task-trailing"><div class="archived-meta"></div><button class="restore-button" type="button">Restaurar</button></div></li>
   </template>
 
-  <!-- MODAL DE ALTA: selección de área, categoría dependiente, nombre y fecha. -->
-  <dialog class="app-dialog" id="task-create-dialog">
-    <form id="task-create-form">
-      <div class="dialog-heading"><div><span class="section-kicker">NUEVA ACTIVIDAD</span><h2>Agregar tarea</h2></div><button class="dialog-close" type="button" data-close-dialog="task-create-dialog" aria-label="Cerrar">×</button></div>
-      <label class="form-field"><span>Nombre de la tarea</span><input id="new-task-name" type="text" maxlength="120" placeholder="Ej. Rendición Isabella" autocomplete="off" required /></label>
-      <label class="form-field"><span>Área</span><select id="new-task-group" required><option value="operacional">Operacional</option><option value="contabilidad">Contabilidad</option></select></label>
-      <label class="form-field" id="new-task-category-field"><span>Categoría</span><select id="new-task-category" required></select></label>
-      <label class="form-field"><span>Fecha de referencia (DD/MM/YYYY)</span><input id="new-task-date" type="text" inputmode="numeric" maxlength="10" pattern="\d{2}/\d{2}/\d{4}" placeholder="DD/MM/YYYY" title="Usa el formato DD/MM/YYYY" required /></label>
-      <p class="dialog-hint" id="new-task-deadline-hint">El plazo y la urgencia se calcularán automáticamente según la categoría seleccionada.</p>
-      <div class="dialog-actions"><button class="button button-quiet" type="button" data-close-dialog="task-create-dialog">Cancelar</button><button class="button button-primary" type="submit">Agregar tarea</button></div>
-    </form>
-  </dialog>
-
-  <!-- MODAL DE EDICIÓN: permite cambiar nombre, fecha, área y categoría. -->
+  <!-- MODAL DE EDICIÓN DE TAREA: nombre, categoría y fecha. -->
   <dialog class="app-dialog" id="task-dialog">
     <form id="task-edit-form">
       <div class="dialog-heading"><div><span class="section-kicker">TAREA</span><h2 id="task-dialog-title">Editar tarea</h2></div><button class="dialog-close" type="button" data-close-dialog="task-dialog" aria-label="Cerrar">×</button></div>
       <label class="form-field"><span>Nombre de la tarea</span><input id="edit-task-name" type="text" maxlength="120" required /></label>
-      <label class="form-field"><span>Área</span><select id="edit-task-group" required><option value="operacional">Operacional</option><option value="contabilidad">Contabilidad</option></select></label>
-      <label class="form-field" id="edit-task-category-field"><span>Categoría</span><select id="edit-task-category" required></select></label>
+      <label class="form-field"><span>Categoría</span><select id="edit-task-category" required></select></label>
       <label class="form-field"><span>Fecha de referencia (DD/MM/YYYY)</span><input id="edit-task-date" type="text" inputmode="numeric" maxlength="10" pattern="\d{2}/\d{2}/\d{4}" placeholder="DD/MM/YYYY" title="Usa el formato DD/MM/YYYY" required /></label>
-      <p class="dialog-hint">Si cambias el área o la categoría, la tarea se trasladará y utilizará el plazo de la nueva categoría.</p>
+      <p class="dialog-hint">Si cambias la categoría, la tarea se traslada con sus subtareas y usa el plazo de la nueva categoría.</p>
       <div class="dialog-actions dialog-actions-between"><button class="button button-danger" id="task-delete-button" type="button">Eliminar tarea</button><div class="dialog-actions-end"><button class="button button-quiet" type="button" data-close-dialog="task-dialog">Cancelar</button><button class="button button-primary" type="submit">Guardar cambios</button></div></div>
     </form>
   </dialog>
 
-  <!-- MODAL DE CATEGORÍA: permite ampliar las subcategorías y definir su plazo. -->
+  <!-- MODAL DE CATEGORÍA: sirve para crear y para editar (el botón Eliminar solo aparece al editar). -->
   <dialog class="app-dialog" id="category-dialog">
-    <form id="category-create-form">
-      <div class="dialog-heading"><div><span class="section-kicker">CONFIGURACIÓN</span><h2>Nueva categoría</h2></div><button class="dialog-close" type="button" data-close-dialog="category-dialog" aria-label="Cerrar">×</button></div>
-      <label class="form-field"><span>Nombre de la categoría</span><input id="new-category-name" type="text" maxlength="40" placeholder="Ej. Conciliaciones" required /></label>
-      <input id="new-category-group" type="hidden" value="operacional" />
-      <label class="form-field"><span>Plazo de referencia (días)</span><input id="new-category-days" type="number" min="1" max="3650" value="6" required /></label>
+    <form id="category-form">
+      <div class="dialog-heading"><div><span class="section-kicker">CATEGORÍA</span><h2 id="category-dialog-title">Nueva categoría</h2></div><button class="dialog-close" type="button" data-close-dialog="category-dialog" aria-label="Cerrar">×</button></div>
+      <label class="form-field"><span>Nombre de la categoría</span><input id="category-name" type="text" maxlength="40" placeholder="Ej. Contabilidad, Proyectos, Casa…" autocomplete="off" required /></label>
+      <label class="form-field"><span>Plazo de referencia (días)</span><input id="category-days" type="number" min="1" max="3650" value="6" required /></label>
       <p class="dialog-hint">El plazo define cuándo una tarea pasa de amarillo (en observación) a rojo (crítica).</p>
-      <div class="dialog-actions"><button class="button button-quiet" type="button" data-close-dialog="category-dialog">Cancelar</button><button class="button button-primary" type="submit">Crear categoría</button></div>
+      <fieldset class="color-field"><legend>Color</legend><div class="color-swatches" id="category-color-options"></div></fieldset>
+      <div class="dialog-actions dialog-actions-between"><button class="button button-danger hidden" id="category-delete-button" type="button">Eliminar categoría</button><div class="dialog-actions-end"><button class="button button-quiet" type="button" data-close-dialog="category-dialog">Cancelar</button><button class="button button-primary" id="category-submit" type="submit">Crear categoría</button></div></div>
     </form>
   </dialog>
 
