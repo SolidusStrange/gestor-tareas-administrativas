@@ -2786,3 +2786,114 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .task-progress-fill, .task-progress-chevron svg, .category-collapse-button svg { transition: none; }
 }
+
+/* ============================================================================
+   V5.1 · LISTA ÚNICA DE TAREAS (reemplaza las tarjetas por categoría)
+   Clases nuevas con prefijo tl-; no dependen de las reglas antiguas de .category-card.
+   ============================================================================ */
+.tl-panel { margin-top: 18px; padding: 18px 20px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+.tl-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.tl-title h2 { margin: 0; color: var(--ink); font-family: Manrope, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: -.025em; }
+.tl-title p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+
+/* Filtros */
+.tl-filters { display: flex; flex-direction: column; gap: 9px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.tl-filter-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tl-filter-label { flex: 0 0 66px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.tl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.tl-chip, .tl-cat-pill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface-muted); color: var(--ink);
+  font-size: 11px; font-weight: 600; transition: background .15s, border-color .15s, color .15s;
+}
+.tl-chip { padding: 0 12px; }
+.tl-chip:hover, .tl-cat-pill:hover { border-color: var(--muted); }
+.tl-chip.is-active { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.tl-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; }
+.tl-dot--red { background: #d9444e; }
+.tl-dot--yellow { background: #f2b632; }
+.tl-dot--green { background: #3d9a6a; }
+.tl-chip.is-active .tl-dot { box-shadow: 0 0 0 2px var(--surface); }
+
+.tl-cat-pill { padding: 0; overflow: hidden; }
+.tl-cat-pill.is-active { border-color: var(--cat-ink, var(--ink)); background: color-mix(in srgb, var(--cat-ink, var(--ink)) 20%, var(--surface)); }
+.tl-cat-pill:not([style]).is-active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.tl-cat-pill-main { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border: 0; background: transparent; color: inherit; font: inherit; }
+.tl-cat-pill-main:not(:last-child) { padding-right: 4px; }
+.tl-cat-pill-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-cat-pill-count { min-width: 17px; padding: 1px 5px; border-radius: 9px; background: rgba(127,140,150,.2); font-size: 10px; font-weight: 700; text-align: center; }
+.tl-cat-pill-edit { display: grid; place-items: center; width: 24px; height: 26px; padding: 0; border: 0; background: transparent; color: var(--muted); opacity: .75; }
+.tl-cat-pill-edit:hover { opacity: 1; color: var(--ink); }
+.tl-cat-pill-edit svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tl-cat-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: var(--cat-ink, #9aa6ad); }
+
+.tl-filter-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 11px; }
+.tl-clear { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink); font-size: 11px; font-weight: 600; }
+.tl-clear:hover { background: var(--surface-muted); }
+.tl-clear.hidden { display: none; }
+
+/* Lista */
+.tl-list { display: flex; flex-direction: column; margin: 4px 0 0; padding: 0; list-style: none; }
+.tl-row { position: relative; padding: 9px 6px 9px 12px; border-left: 4px solid var(--cat-ink, #9aa6ad); border-bottom: 1px solid var(--line); transition: background .13s; }
+.tl-row:last-child { border-bottom: 0; }
+.tl-row:hover { background: var(--surface-muted); }
+.tl-row.is-overdue:not(.completed) { background: rgba(217, 68, 78, .045); }
+.tl-row.completed { border-left-color: color-mix(in srgb, var(--cat-ink, #9aa6ad) 45%, transparent); }
+.tl-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tl-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.tl-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tl-name { overflow: hidden; color: var(--ink); font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tl-completion { color: var(--muted); font-size: 10px; }
+.tl-row.completed .tl-name { color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.tl-date { flex: 0 0 76px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
+.tl-row.is-overdue:not(.completed) .tl-date { color: #c0394b; font-weight: 700; }
+
+/* Cintas: etiqueta con la punta cortada en V */
+.tl-ribbons { display: inline-flex; flex: 0 0 auto; gap: 5px; }
+.tl-ribbon {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 15px 0 9px;
+  color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .03em; white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%);
+}
+.tl-ribbon--red { background: #d9444e; }
+.tl-ribbon--yellow { background: #f2b632; color: #3d2e00; }
+.tl-ribbon--green { background: #3d9a6a; }
+.tl-ribbon--done { background: #8a97a0; }
+.tl-ribbon--overdue { background: #8c2438; }
+.tl-ribbon--soon { background: #2f7fc1; }
+
+/* Categoría al final de la fila */
+.tl-cat-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; max-width: 170px; height: 24px; padding: 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--cat-ink, #9aa6ad) 22%, transparent); color: var(--ink); font-size: 11px; font-weight: 600; }
+.tl-cat-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tl-actions { flex: 0 0 auto; }
+.tl-row .task-action { opacity: .6; }
+.tl-row:hover .task-action, .tl-row .task-action:focus-visible { opacity: 1; }
+.tl-row .task-action:hover { background: rgba(127,140,150,.16); color: var(--ink); }
+@media (hover: none) { .tl-row .task-action { opacity: .85; } }
+
+/* Subtareas dentro de la fila */
+.tl-row .task-progress-row { display: flex; align-items: center; gap: 7px; width: 100%; margin: 0; padding: 4px 0 0 27px; border: 0; background: transparent; color: inherit; text-align: left; }
+.tl-row.subtasks-open .task-progress-chevron svg { transform: rotate(180deg); }
+.tl-row.subtasks-open .subtasks-toggle-button { color: #3f8f80; opacity: 1; }
+.tl-row .subtask-panel { display: flex; flex-direction: column; gap: 2px; padding: 5px 0 4px 27px; }
+.tl-row .subtask-check .custom-checkbox { flex-basis: 13px; width: 13px; height: 13px; }
+
+.tl-empty { padding: 26px 8px; color: var(--muted); font-size: 12px; text-align: center; }
+
+:root[data-theme="dark"] .tl-row.is-overdue:not(.completed) { background: rgba(217, 68, 78, .09); }
+:root[data-theme="dark"] .tl-row.is-overdue:not(.completed) .tl-date { color: #f08a96; }
+:root[data-theme="dark"] .tl-ribbon--overdue { background: #b83a52; }
+:root[data-theme="dark"] .tl-ribbon--soon { background: #3b8fd4; }
+
+@media (max-width: 760px) {
+  .tl-panel { padding: 14px 12px 8px; }
+  .tl-filter-row { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .tl-filter-label { flex-basis: auto; }
+  .tl-line { flex-wrap: wrap; row-gap: 7px; column-gap: 8px; }
+  .tl-main { flex: 1 1 calc(100% - 100px); order: 0; }
+  .tl-actions { order: 1; margin-left: auto; }
+  .tl-ribbons, .tl-date, .tl-cat-chip { order: 2; }
+  .tl-name { white-space: normal; }
+  .tl-date { flex-basis: auto; text-align: left; }
+}

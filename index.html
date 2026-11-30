@@ -54,7 +54,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="storage-status" id="cloud-status"><span class="status-dot"></span><span id="cloud-status-text">Conectando con Supabase…</span></div>
-        <div class="sidebar-version">CONTROL DE TAREAS · V5.0</div>
+        <div class="sidebar-version">CONTROL DE TAREAS · V5.1</div>
         <button class="logout-button" id="logout-button" type="button">Cerrar sesión</button>
       </div>
     </aside>
@@ -163,15 +163,43 @@
             </form>
           </section>
 
-          <!-- TABLERO: todas las categorías que crea el usuario, en el orden que él elige (arrastrando). -->
-          <section class="group-section categories-panel" id="categories-board" aria-label="Categorías">
-            <header class="group-section-header">
-              <div class="group-heading-main"><span class="group-heading-mark categories-mark"></span><div><h2>Categorías</h2><p id="categories-summary">0 categorías · 0 tareas</p></div></div>
-              <div class="group-heading-actions">
-                <button class="button button-primary board-add-category" type="button" data-open-category>+ Nueva categoría</button>
-              </div>
+          <!-- LISTA DE TAREAS: una sola lista hacia abajo. La categoría aparece en cada tarea y los filtros
+               (categoría, plazo y urgencia) se combinan entre sí. -->
+          <section class="tl-panel" id="categories-board" aria-label="Lista de tareas">
+            <header class="tl-header">
+              <div class="tl-title"><h2>Tareas</h2><p id="categories-summary">0 categorías · 0 tareas</p></div>
+              <button class="button button-primary board-add-category" type="button" data-open-category>+ Nueva categoría</button>
             </header>
-            <div class="category-grid" id="category-grid"></div>
+
+            <div class="tl-filters" aria-label="Filtros de tareas">
+              <div class="tl-filter-row">
+                <span class="tl-filter-label">Categoría</span>
+                <div class="tl-chips" id="category-bar" role="group" aria-label="Filtrar por categoría"></div>
+              </div>
+              <div class="tl-filter-row">
+                <span class="tl-filter-label">Plazo</span>
+                <div class="tl-chips" role="group" aria-label="Filtrar por plazo">
+                  <button class="tl-chip" type="button" data-filter-due="all" aria-pressed="true">Todas</button>
+                  <button class="tl-chip" type="button" data-filter-due="overdue" aria-pressed="false" title="La fecha de referencia ya pasó">Vencidas</button>
+                  <button class="tl-chip" type="button" data-filter-due="soon" aria-pressed="false" title="Vencen hoy o en los próximos días">Por vencer</button>
+                </div>
+              </div>
+              <div class="tl-filter-row">
+                <span class="tl-filter-label">Urgencia</span>
+                <div class="tl-chips" role="group" aria-label="Filtrar por urgencia">
+                  <button class="tl-chip" type="button" data-filter-urgency="all" aria-pressed="true">Todas</button>
+                  <button class="tl-chip" type="button" data-filter-urgency="red" aria-pressed="false"><i class="tl-dot tl-dot--red" aria-hidden="true"></i>Urgente</button>
+                  <button class="tl-chip" type="button" data-filter-urgency="yellow" aria-pressed="false"><i class="tl-dot tl-dot--yellow" aria-hidden="true"></i>Pendiente</button>
+                  <button class="tl-chip" type="button" data-filter-urgency="green" aria-pressed="false"><i class="tl-dot tl-dot--green" aria-hidden="true"></i>En plazo</button>
+                </div>
+              </div>
+              <div class="tl-filter-foot">
+                <span id="filter-result-count" aria-live="polite">0 tareas</span>
+                <button class="tl-clear hidden" id="filter-clear" type="button">Limpiar filtros</button>
+              </div>
+            </div>
+
+            <ul class="tl-list" id="category-grid" aria-label="Tareas"></ul>
           </section>
         </section>
 
@@ -185,29 +213,7 @@
     </div>
   </div>
 
-  <!-- PLANTILLAS: tarjeta de categoría y registros archivados. Las tareas y subtareas se dibujan desde app.js. -->
-  <template id="category-template">
-    <article class="category-card">
-      <header class="category-card-header">
-        <div class="category-title-area"><span class="category-icon"></span><div class="category-title-copy"><h3 class="category-title"></h3><p class="category-meta"></p></div></div>
-        <div class="category-header-trailing">
-          <span class="category-priority-indicators"></span>
-          <button class="task-action category-edit-button" type="button" data-action="edit-category" title="Editar categoría" aria-label="Editar categoría"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>
-          <button class="task-action category-collapse-button" type="button" data-action="toggle-category" aria-expanded="true" title="Minimizar categoría" aria-label="Minimizar categoría"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-          <span class="category-drag-handle" role="button" tabindex="0" draggable="true" title="Arrastrar para ordenar (o usa las flechas del teclado)" aria-label="Reordenar categoría: arrastra o usa las flechas del teclado">⠿</span>
-        </div>
-      </header>
-      <div class="category-body">
-        <div class="category-progress-row">
-          <div class="category-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="category-progress-fill"></div></div>
-          <span class="category-percent">0%</span>
-        </div>
-        <div class="category-summary-line"><span class="category-pending-count">0 pendientes</span><span class="category-completed-count">0 hechas</span></div>
-        <ul class="category-task-preview task-list" aria-label="Tareas de la categoría"></ul>
-      </div>
-    </article>
-  </template>
-
+  <!-- PLANTILLAS: registros archivados. La lista de tareas y las subtareas se dibujan desde app.js. -->
   <template id="archive-category-template">
     <section class="archive-category"><header class="archive-category-header"><div><h2 class="archive-category-title"></h2><p class="archive-category-group" hidden></p></div><span class="archive-category-count"></span></header><ul class="archived-list"></ul></section>
   </template>
