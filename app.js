@@ -1,5 +1,6 @@
 // ============================================================================
 // 1. CONFIGURACIÓN Y REFERENCIAS AL DOM
+//    V5.4: añade controles globales para expandir o contraer todas las subtareas.
 //    V5.3: incorpora importación masiva de tareas y subtareas desde texto/CSV/Markdown.
 //    V5.0: ya no existen "áreas" fijas (Operacional / Contabilidad). El usuario
 //    crea sus propias categorías, las ordena arrastrando y puede eliminarlas.
@@ -826,6 +827,7 @@ function renderTaskList() {
   const visible = sortTaskList(entries).filter(({ category, status }) => taskMatchesFilters(category, status));
 
   for (const { task, category, status } of visible) board.appendChild(renderTask(task, category, status));
+  updateBulkSubtasksButton();
 
   if (!visible.length) {
     const empty = document.createElement("li");
@@ -1359,6 +1361,39 @@ function toggleSubtasksPanel(taskId, categoryId) {
   renderDashboard();
 }
 
+// Expande o contrae de una vez todas las tareas que tienen subtareas.
+// En modo contraído, la fila principal y la barra de progreso permanecen visibles.
+function toggleAllSubtasks() {
+  const tasksWithSubtasks = allActiveTasks().filter(({ task }) => task.subtasks.length > 0);
+  if (!tasksWithSubtasks.length) return;
+
+  const allExpanded = tasksWithSubtasks.every(({ task }) => uiPrefs.expandedTasks.has(task.id));
+  if (allExpanded) {
+    for (const { task } of tasksWithSubtasks) uiPrefs.expandedTasks.delete(task.id);
+    // Contraer todo también cierra formularios de subtareas que estén abiertos.
+    subtaskComposerTasks.clear();
+  } else {
+    for (const { task } of tasksWithSubtasks) uiPrefs.expandedTasks.add(task.id);
+  }
+
+  saveUiPrefs();
+  renderDashboard();
+}
+
+function updateBulkSubtasksButton() {
+  const button = document.getElementById("toggle-all-subtasks");
+  if (!button) return;
+  const tasksWithSubtasks = allActiveTasks().filter(({ task }) => task.subtasks.length > 0);
+  const allExpanded = tasksWithSubtasks.length > 0 && tasksWithSubtasks.every(({ task }) => uiPrefs.expandedTasks.has(task.id));
+
+  button.disabled = tasksWithSubtasks.length === 0;
+  button.textContent = allExpanded ? "Contraer todas" : "Expandir todas";
+  button.title = allExpanded
+    ? "Contraer las subtareas de todas las tareas"
+    : "Expandir las subtareas de todas las tareas";
+  button.setAttribute("aria-pressed", String(allExpanded));
+}
+
 function toggleCategoryCollapsed(categoryId) {
   if (uiPrefs.collapsedCategories.has(categoryId)) uiPrefs.collapsedCategories.delete(categoryId);
   else uiPrefs.collapsedCategories.add(categoryId);
@@ -1740,6 +1775,7 @@ for (const button of document.querySelectorAll(".nav-item")) {
 document.addEventListener("click", event => {
   if (event.target.closest("[data-open-category]")) openCategoryDialog(null);
   else if (event.target.closest("[data-open-import]")) openImportDialog();
+  else if (event.target.closest("#toggle-all-subtasks")) toggleAllSubtasks();
 });
 
 board.addEventListener("click", event => {
