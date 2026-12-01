@@ -871,12 +871,13 @@ function renderMonthlyHeatmap() {
   monthLabel.textContent = monthLabel.textContent.charAt(0).toUpperCase() + monthLabel.textContent.slice(1);
 
   // Agrupa tareas activas por su fecha de vencimiento. Las archivadas no participan.
+  // Se conserva la categoría para mostrarla en el detalle emergente de cada día.
   const tasksByDate = new Map();
-  for (const { task } of allActiveTasks()) {
+  for (const { task, category } of allActiveTasks()) {
     if (!parseDateKey(task.dueDate)) continue;
     const key = task.dueDate;
     if (!tasksByDate.has(key)) tasksByDate.set(key, []);
-    tasksByDate.get(key).push({ task, level: getHeatmapLevel(task) });
+    tasksByDate.get(key).push({ task, category, level: getHeatmapLevel(task) });
   }
 
   const taskCountInMonth = [...tasksByDate.entries()]
