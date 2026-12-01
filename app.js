@@ -797,6 +797,8 @@ function applyPendingFocus() {
     element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-input`);
   } else if (target.type === "subtask-add-trigger") {
     element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-trigger`);
+  } else if (target.type === "subtasks-toggle") {
+    element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtasks-toggle-button`);
   }
   element?.focus({ preventScroll: false });
 }
@@ -1109,8 +1111,12 @@ function deleteSubtask(categoryId, taskId, subtaskId) {
   if (index < 0) return;
   task.subtasks.splice(index, 1);
   syncTaskCompletion(task);
+  // Al eliminar, se cierra el panel completo para no dejar visible
+  // el acceso "Añadir subtarea" debajo de la tarea.
   subtaskComposerTasks.delete(taskId);
-  pendingFocus = { type: "subtask-add-trigger", taskId };
+  uiPrefs.expandedTasks.delete(taskId);
+  saveUiPrefs();
+  pendingFocus = { type: "subtasks-toggle", taskId };
   saveState();
   renderAll();
 }
@@ -1122,8 +1128,12 @@ function openSubtaskComposer(taskId) {
 }
 
 function closeSubtaskComposer(taskId) {
+  // Cancelar también contrae el panel: el formulario y el acceso de alta
+  // desaparecen por completo hasta que se vuelva a abrir desde el icono.
   subtaskComposerTasks.delete(taskId);
-  pendingFocus = { type: "subtask-add-trigger", taskId };
+  uiPrefs.expandedTasks.delete(taskId);
+  saveUiPrefs();
+  pendingFocus = { type: "subtasks-toggle", taskId };
   renderDashboard();
 }
 
