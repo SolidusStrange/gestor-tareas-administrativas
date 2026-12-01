@@ -195,9 +195,17 @@ function saveUiPrefs() {
 // Elimina de las preferencias los identificadores que ya no existen.
 function pruneUiPrefs() {
   const categoryIds = new Set(state.categories.map(category => category.id));
-  const taskIds = new Set(allActiveTasks().map(({ task }) => task.id));
+  // Una tarea vacía no debe conservar un panel abierto de una sesión anterior.
+  // Esto limpia las preferencias antiguas que dejaban «+ Añadir subtarea» visible
+  // incluso después de cancelar o eliminar la última subtarea.
+  const tasksWithSubtasks = new Set(
+    allActiveTasks()
+      .filter(({ task }) => Array.isArray(task.subtasks) && task.subtasks.length > 0)
+      .map(({ task }) => task.id)
+  );
   uiPrefs.collapsedCategories = new Set([...uiPrefs.collapsedCategories].filter(id => categoryIds.has(id)));
-  uiPrefs.expandedTasks = new Set([...uiPrefs.expandedTasks].filter(id => taskIds.has(id)));
+  uiPrefs.expandedTasks = new Set([...uiPrefs.expandedTasks].filter(id => tasksWithSubtasks.has(id)));
+  saveUiPrefs();
 }
 
 // Guarda la caché local y programa la sincronización con Supabase (con pausa de 250 ms
@@ -701,10 +709,14 @@ function createSubtaskPanel(task) {
 function renderTask(task, category, status) {
   const progress = taskProgress(task);
   const hasSubtasks = progress.total > 0;
+  const composerOpen = subtaskComposerTasks.has(task.id);
   const expanded = uiPrefs.expandedTasks.has(task.id);
+  // No renderizar el panel vacío solo porque exista una preferencia antigua.
+  // El panel sin subtareas solo se muestra durante la creación explícita.
+  const showSubtaskPanel = expanded && (hasSubtasks || composerOpen);
 
   const row = document.createElement("li");
-  row.className = `tl-row${task.completed ? " completed" : ""}${status.overdue ? " is-overdue" : ""}${hasSubtasks ? " has-subtasks" : ""}${expanded ? " subtasks-open" : ""}`;
+  row.className = `tl-row${task.completed ? " completed" : ""}${status.overdue ? " is-overdue" : ""}${hasSubtasks ? " has-subtasks" : ""}${showSubtaskPanel ? " subtasks-open" : ""}`;
   row.dataset.taskId = task.id;
   row.dataset.categoryId = category.id;
   row.style.setProperty("--cat-ink", category.color);
@@ -742,10 +754,10 @@ function renderTask(task, category, status) {
   date.className = "tl-date";
   date.textContent = formatDate(task.dueDate);
 
-  line.append(label, createTaskRibbons(task, category, status), date, createCategoryChip(category), createTaskActions(expanded));
+  line.append(label, createTaskRibbons(task, category, status), date, createCategoryChip(category), createTaskActions(showSubtaskPanel));
   row.appendChild(line);
-  if (hasSubtasks) row.appendChild(createTaskProgress(progress, expanded));
-  if (expanded) row.appendChild(createSubtaskPanel(task));
+  if (hasSubtasks) row.appendChild(createTaskProgress(progress, showSubtaskPanel));
+  if (showSubtaskPanel) row.appendChild(createSubtaskPanel(task));
   return row;
 }
 
