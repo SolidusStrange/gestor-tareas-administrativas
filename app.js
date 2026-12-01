@@ -124,6 +124,8 @@ let state = createInitialState();
 // Preferencias solo de pantalla (no viajan a Supabase): qué categorías están
 // minimizadas y qué tareas tienen abierta su lista de subtareas.
 const uiPrefs = { collapsedCategories: new Set(), expandedTasks: new Set() };
+// Tareas cuyo formulario para crear una subtarea está abierto (solo estado de interfaz).
+const subtaskComposerTasks = new Set();
 
 // Estado de sesión y sincronización. Supabase es la fuente de verdad.
 let currentUser = null;
@@ -642,7 +644,7 @@ function createSubtaskRow(subtask) {
   return row;
 }
 
-// Lista de subtareas más la línea para añadir una nueva.
+// Lista de subtareas y control para iniciar/cerrar el formulario de alta.
 function createSubtaskPanel(task) {
   const panel = document.createElement("div");
   panel.className = "subtask-panel";
@@ -652,23 +654,45 @@ function createSubtaskPanel(task) {
     for (const subtask of task.subtasks) list.appendChild(createSubtaskRow(subtask));
     panel.appendChild(list);
   }
-  const add = document.createElement("div");
-  add.className = "subtask-add";
-  const input = document.createElement("input");
-  input.type = "text";
-  input.className = "subtask-add-input";
-  input.maxLength = MAX_TASK_TITLE;
-  input.placeholder = "Añadir subtarea y presionar Enter";
-  input.setAttribute("aria-label", `Nueva subtarea para: ${task.text}`);
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "subtask-add-button";
-  button.dataset.action = "add-subtask";
-  button.title = "Añadir subtarea";
-  button.setAttribute("aria-label", "Añadir subtarea");
-  button.textContent = "+";
-  add.append(input, button);
-  panel.appendChild(add);
+
+  if (subtaskComposerTasks.has(task.id)) {
+    const add = document.createElement("div");
+    add.className = "subtask-add";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "subtask-add-input";
+    input.maxLength = MAX_TASK_TITLE;
+    input.placeholder = "Escribe una subtarea y presiona Enter";
+    input.setAttribute("aria-label", `Nueva subtarea para: ${task.text}`);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "subtask-add-button";
+    button.dataset.action = "add-subtask";
+    button.title = "Guardar subtarea";
+    button.setAttribute("aria-label", "Guardar subtarea");
+    button.textContent = "+";
+
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "subtask-add-cancel-button";
+    cancel.dataset.action = "cancel-subtask";
+    cancel.title = "Cancelar y cerrar";
+    cancel.setAttribute("aria-label", "Cancelar y cerrar el formulario de subtarea");
+    cancel.textContent = "×";
+
+    add.append(input, button, cancel);
+    panel.appendChild(add);
+  } else {
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "subtask-add-trigger";
+    trigger.dataset.action = "open-subtask-composer";
+    trigger.title = "Crear una subtarea";
+    trigger.textContent = "+ Añadir subtarea";
+    panel.appendChild(trigger);
+  }
   return panel;
 }
 
@@ -771,6 +795,8 @@ function applyPendingFocus() {
   let element = null;
   if (target.type === "subtask-add") {
     element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-input`);
+  } else if (target.type === "subtask-add-trigger") {
+    element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-trigger`);
   }
   element?.focus({ preventScroll: false });
 }
@@ -1045,8 +1071,9 @@ function addSubtask(categoryId, taskId, text) {
   task.subtasks.push({ id: makeId(), text: title, completed: false, completedAt: null, createdAt: new Date().toISOString() });
   syncTaskCompletion(task);
   uiPrefs.expandedTasks.add(taskId);
+  subtaskComposerTasks.delete(taskId);
   saveUiPrefs();
-  pendingFocus = { type: "subtask-add", taskId };
+  pendingFocus = { type: "subtask-add-trigger", taskId };
   saveState();
   renderAll();
   return true;
@@ -1082,18 +1109,38 @@ function deleteSubtask(categoryId, taskId, subtaskId) {
   if (index < 0) return;
   task.subtasks.splice(index, 1);
   syncTaskCompletion(task);
-  pendingFocus = { type: "subtask-add", taskId };
+  subtaskComposerTasks.delete(taskId);
+  pendingFocus = { type: "subtask-add-trigger", taskId };
   saveState();
   renderAll();
 }
 
+function openSubtaskComposer(taskId) {
+  subtaskComposerTasks.add(taskId);
+  pendingFocus = { type: "subtask-add", taskId };
+  renderDashboard();
+}
+
+function closeSubtaskComposer(taskId) {
+  subtaskComposerTasks.delete(taskId);
+  pendingFocus = { type: "subtask-add-trigger", taskId };
+  renderDashboard();
+}
+
 function toggleSubtasksPanel(taskId, categoryId) {
   const opening = !uiPrefs.expandedTasks.has(taskId);
-  if (opening) uiPrefs.expandedTasks.add(taskId);
-  else uiPrefs.expandedTasks.delete(taskId);
+  if (opening) {
+    uiPrefs.expandedTasks.add(taskId);
+    // Al abrir una tarea sin subtareas se ofrece directamente el primer campo.
+    if (!(getTask(categoryId, taskId)?.subtasks.length)) {
+      subtaskComposerTasks.add(taskId);
+      pendingFocus = { type: "subtask-add", taskId };
+    }
+  } else {
+    uiPrefs.expandedTasks.delete(taskId);
+    subtaskComposerTasks.delete(taskId);
+  }
   saveUiPrefs();
-  // Si todavía no hay subtareas, el usuario abre la lista para escribir la primera.
-  if (opening && !(getTask(categoryId, taskId)?.subtasks.length)) pendingFocus = { type: "subtask-add", taskId };
   renderDashboard();
 }
 
@@ -1399,6 +1446,8 @@ board.addEventListener("click", event => {
     case "archive-task": archiveTask(categoryId, taskId); break;
     case "toggle-subtasks": toggleSubtasksPanel(taskId, categoryId); break;
     case "delete-subtask": deleteSubtask(categoryId, taskId, actionElement.closest(".subtask-item")?.dataset.subtaskId); break;
+    case "open-subtask-composer": openSubtaskComposer(taskId); break;
+    case "cancel-subtask": closeSubtaskComposer(taskId); break;
     case "add-subtask": submitSubtaskInput(actionElement.closest(".subtask-add")?.querySelector(".subtask-add-input")); break;
     default: break;
   }
@@ -1451,7 +1500,7 @@ board.addEventListener("keydown", event => {
 
   if (target.matches(".subtask-add-input")) {
     if (event.key === "Enter") { event.preventDefault(); submitSubtaskInput(target); }
-    else if (event.key === "Escape") { target.value = ""; target.blur(); }
+    else if (event.key === "Escape") { event.preventDefault(); closeSubtaskComposer(target.closest(".tl-row")?.dataset.taskId); }
     return;
   }
   if (target.matches(".subtask-title")) {

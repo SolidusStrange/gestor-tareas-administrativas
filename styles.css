@@ -2717,7 +2717,7 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 .task-progress-chevron svg { width: 12px; height: 12px; display: block; fill: none; stroke: #8a979f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
 .task-item.subtasks-open .task-progress-chevron svg { transform: rotate(180deg); }
 .task-progress-row:hover .task-progress-label { color: #3f8f80; }
-.task-progress-row:focus-visible, .subtask-delete:focus-visible, .subtask-add-button:focus-visible { outline: 3px solid rgba(47,155,232,.28); outline-offset: 1px; border-radius: 4px; }
+.task-progress-row:focus-visible, .subtask-delete:focus-visible, .subtask-add-button:focus-visible, .subtask-add-cancel-button:focus-visible, .subtask-add-trigger:focus-visible { outline: 3px solid rgba(47,155,232,.28); outline-offset: 1px; border-radius: 4px; }
 .subtasks-toggle-button svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .task-item.subtasks-open .subtasks-toggle-button { color: #3f8f80; opacity: 1; }
 
@@ -2739,11 +2739,23 @@ body.app-auth-pending .app-shell { visibility: hidden; }
   flex: 0 0 auto; width: 22px; height: 22px; display: inline-grid; place-items: center;
   padding: 0; border: 0; border-radius: 5px; background: transparent; color: #9aa6ad; font-size: 17px; line-height: 1;
 }
-.subtask-delete { opacity: 0; transition: opacity .12s, color .12s; }
+.subtask-delete { opacity: .55; transition: opacity .12s, color .12s; }
 .subtask-item:hover .subtask-delete, .subtask-delete:focus-visible { opacity: 1; }
 .subtask-delete:hover { color: #c6535a; background: rgba(198,83,90,.08); }
 @media (hover: none) { .subtask-delete { opacity: .8; } }
 .subtask-add { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.subtask-add-trigger {
+  display: inline-flex; align-items: center; min-height: 25px; margin-top: 2px; padding: 2px 7px;
+  border: 1px dashed #cbd5da; border-radius: 6px; background: transparent; color: #6f9189;
+  font: inherit; font-size: 12px; cursor: pointer; transition: border-color .12s, background .12s, color .12s;
+}
+.subtask-add-trigger:hover { border-color: #8cbcaf; background: rgba(76,149,135,.07); color: #3f8f80; }
+.subtask-add-cancel-button {
+  flex: 0 0 auto; width: 22px; height: 22px; display: inline-grid; place-items: center;
+  padding: 0; border: 0; border-radius: 5px; background: transparent; color: #9aa6ad;
+  font-size: 18px; line-height: 1; cursor: pointer;
+}
+.subtask-add-cancel-button:hover { color: #c6535a; background: rgba(198,83,90,.08); }
 .subtask-add-input {
   flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 8px;
   border: 1px dashed #d3dbe0; border-radius: 6px; background: transparent;
@@ -2773,6 +2785,8 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 :root[data-theme="dark"] .subtask-title:hover { border-color: #3b4852; }
 :root[data-theme="dark"] .subtask-item.completed .subtask-title { color: #87959e; }
 :root[data-theme="dark"] .subtask-add-input { border-color: #3b4852; }
+:root[data-theme="dark"] .subtask-add-trigger { border-color: #3b4852; color: #90b9ad; }
+:root[data-theme="dark"] .subtask-add-trigger:hover { border-color: #6b9f92; background: rgba(76,149,135,.12); }
 :root[data-theme="dark"] .subtask-add-input:focus, :root[data-theme="dark"] .subtask-title:focus { background: #252f37; border-color: #6b9f92; }
 :root[data-theme="dark"] .color-field legend { color: #a9b6be; }
 :root[data-theme="dark"] .category-card.drop-before-x { box-shadow: -6px 0 0 -1px #6fb3a3; }
