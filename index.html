@@ -168,7 +168,10 @@
           <section class="tl-panel" id="categories-board" aria-label="Lista de tareas">
             <header class="tl-header">
               <div class="tl-title"><h2>Tareas</h2><p id="categories-summary">0 categorías · 0 tareas</p></div>
-              <button class="button button-primary board-add-category" type="button" data-open-category>+ Nueva categoría</button>
+              <div class="tl-header-actions">
+                <button class="button button-quiet board-import-button" type="button" data-open-import>Importar tareas</button>
+                <button class="button button-primary board-add-category" type="button" data-open-category>+ Nueva categoría</button>
+              </div>
             </header>
 
             <div class="tl-filters" aria-label="Filtros de tareas">
@@ -221,6 +224,37 @@
     <li class="archived-item"><div class="archived-task-main"><strong class="archived-name"></strong><span class="archived-date"></span><span class="archived-completion"></span></div><div class="archived-task-trailing"><div class="archived-meta"></div><button class="restore-button" type="button">Restaurar</button></div></li>
   </template>
 
+  <!-- MODAL DE IMPORTACIÓN MASIVA: permite crear tareas con sus subtareas desde texto, CSV o tabla Markdown. -->
+  <dialog class="app-dialog import-dialog" id="import-dialog">
+    <form id="import-form">
+      <div class="dialog-heading">
+        <div><span class="section-kicker">IMPORTACIÓN MASIVA</span><h2>Importar tareas y subtareas</h2></div>
+        <button class="dialog-close" type="button" data-close-dialog="import-dialog" aria-label="Cerrar">×</button>
+      </div>
+      <p class="dialog-hint import-intro">Pega una tabla Markdown con los títulos principales en negrita, un TXT con líneas <code># Tarea</code> y <code>- Subtarea</code>, o un CSV con columnas <code>Tarea,Subtarea</code>. En el CSV puedes repetir la tarea principal o dejar su primera celda vacía para continuar agregando subtareas. La categoría y fecha seleccionadas se aplicarán a todo el bloque. Primero podrás revisar una vista previa.</p>
+      <label class="form-field import-source-field">
+        <span>Contenido para importar</span>
+        <textarea id="import-source" rows="12" placeholder="# Cuadratura Compras&#10;- Enviar pendiente al hotel&#10;- Realizar cambios&#10;- Cuadrar IVA&#10;&#10;# Cuadratura Ventas&#10;- Ingresar ventas profile" spellcheck="false" required></textarea>
+      </label>
+      <div class="import-options">
+        <label class="form-field"><span>Categoría de destino</span><select id="import-category" required><option value="">Seleccionar categoría</option></select></label>
+        <label class="form-field"><span>Fecha de referencia para todas las tareas (DD/MM/YYYY)</span><input id="import-date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" required /></label>
+      </div>
+      <div id="import-feedback" class="import-feedback" role="status" aria-live="polite"></div>
+      <section id="import-preview" class="import-preview hidden" aria-label="Vista previa de importación">
+        <div class="import-preview-heading"><strong id="import-preview-summary">Vista previa</strong><span>Revisa las tareas antes de guardarlas</span></div>
+        <ul id="import-preview-list" class="import-preview-list"></ul>
+      </section>
+      <div class="dialog-actions dialog-actions-between import-dialog-actions">
+        <button class="button button-quiet" type="button" data-close-dialog="import-dialog">Cancelar</button>
+        <div class="dialog-actions-end">
+          <button class="button button-quiet" id="import-preview-button" type="button">Ver vista previa</button>
+          <button class="button button-primary" id="import-submit" type="submit" disabled>Importar tareas</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <!-- MODAL DE EDICIÓN DE TAREA: nombre, categoría y fecha. -->
   <dialog class="app-dialog" id="task-dialog">
     <form id="task-edit-form">
@@ -250,6 +284,6 @@
   <script src="theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js?v=5.2"></script>
+  <script src="app.js?v=5.3"></script>
 </body>
 </html>

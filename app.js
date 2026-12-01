@@ -1,5 +1,6 @@
 // ============================================================================
 // 1. CONFIGURACIÓN Y REFERENCIAS AL DOM
+//    V5.3: incorpora importación masiva de tareas y subtareas desde texto/CSV/Markdown.
 //    V5.0: ya no existen "áreas" fijas (Operacional / Contabilidad). El usuario
 //    crea sus propias categorías, las ordena arrastrando y puede eliminarlas.
 //    Cada categoría contiene tareas y cada tarea puede tener subtareas.
@@ -1063,6 +1064,198 @@ function addTask(categoryId, text, dueDate) {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Importación masiva. Formatos admitidos:
+//   1) Markdown: una fila en negrita crea una tarea; las filas siguientes son subtareas.
+//   2) TXT: # Tarea seguida de líneas - Subtarea.
+//   3) CSV/TSV: primera columna Tarea, segunda columna Subtarea; los nombres
+//      principales repetidos consecutivamente agrupan sus subtareas.
+// ---------------------------------------------------------------------------
+function decodeImportEntities(value) {
+  return String(value || "")
+    .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
+    .replace(/&#x20;|&#32;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+}
+
+function cleanImportCell(value) {
+  return decodeImportEntities(value)
+    .replace(/<\/?strong>/gi, "")
+    .replace(/<\/?b>/gi, "")
+    .replace(/^\s*(?:\*\*|__)([\s\S]*?)(?:\*\*|__)\s*$/, "$1")
+    .replace(/^\s*[-*•]\s+/, "")
+    .replace(/`/g, "")
+    .trim();
+}
+
+function parseMarkdownImport(source) {
+  const lines = source.split(/\r?\n/).filter(line => /^\s*\|.*\|\s*$/.test(line));
+  if (lines.length < 2) return null;
+  const parsedRows = lines.map(line => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim()));
+  if (!parsedRows.some(row => row.some(cell => /^\s*(?:\*\*|__|<strong>)/i.test(cell)))) return null;
+
+  const tasks = [];
+  let currentTask = null;
+  for (const cells of parsedRows) {
+    if (cells.every(cell => /^:?-{2,}:?$/.test(cell.replace(/\s/g, "")))) continue;
+    const firstRaw = cells[0] || "";
+    const secondRaw = cells[1] || "";
+    const firstText = cleanImportCell(firstRaw);
+    const isMainTask = /^\s*(?:\*\*|__|<strong>)/i.test(firstRaw) && /(?:\*\*|__|<\/strong>)\s*$/.test(firstRaw);
+
+    if (/^(tarea|task|actividad|nombre)$/i.test(firstText) && /^(subtarea|subtask|detalle)$/i.test(cleanImportCell(secondRaw))) continue;
+
+    if (isMainTask && firstText) {
+      currentTask = { text: firstText, subtasks: [] };
+      tasks.push(currentTask);
+      for (const cell of cells.slice(1)) {
+        const subtaskText = cleanImportCell(cell);
+        if (subtaskText) currentTask.subtasks.push(subtaskText);
+      }
+      continue;
+    }
+
+    if (!currentTask) {
+      const values = cells.map(cleanImportCell).filter(Boolean);
+      if (values.length) {
+        currentTask = { text: values.shift(), subtasks: [] };
+        tasks.push(currentTask);
+        currentTask.subtasks.push(...values);
+      }
+      continue;
+    }
+
+    for (const cell of cells) {
+      const subtaskText = cleanImportCell(cell);
+      if (subtaskText) currentTask.subtasks.push(subtaskText);
+    }
+  }
+  return tasks;
+}
+
+function splitDelimitedImportLine(line, delimiter) {
+  const cells = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (char === '"') {
+      if (quoted && line[index + 1] === '"') { value += '"'; index += 1; }
+      else quoted = !quoted;
+    } else if (char === delimiter && !quoted) {
+      cells.push(value.trim());
+      value = "";
+    } else value += char;
+  }
+  cells.push(value.trim());
+  return cells;
+}
+
+function parseDelimitedImport(source) {
+  const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const firstLine = lines[0];
+  const delimiterCandidates = ["\t", ";", ","];
+  const delimiter = delimiterCandidates
+    .map(candidate => ({ candidate, count: splitDelimitedImportLine(firstLine, candidate).length }))
+    .sort((a, b) => b.count - a.count)[0];
+  if (!delimiter || delimiter.count < 2) return null;
+
+  const rows = lines.map(line => splitDelimitedImportLine(line, delimiter.candidate));
+  const first = rows[0].map(value => cleanImportCell(value).toLowerCase());
+  if ((first[0] === "tarea" || first[0] === "task" || first[0] === "actividad") &&
+      (["subtarea", "subtareas", "subtask", "subtasks"].includes(first[1]) || !first[1])) rows.shift();
+
+  const tasks = [];
+  let currentTask = null;
+  for (const row of rows) {
+    const taskName = cleanImportCell(row[0] || "");
+    const subtaskName = cleanImportCell(row[1] || "");
+    if (taskName) {
+      if (currentTask && currentTask.text.toLowerCase() === taskName.toLowerCase()) {
+        if (subtaskName) currentTask.subtasks.push(subtaskName);
+      } else {
+        currentTask = { text: taskName, subtasks: [] };
+        tasks.push(currentTask);
+        if (subtaskName) currentTask.subtasks.push(subtaskName);
+      }
+    } else if (subtaskName && currentTask) {
+      currentTask.subtasks.push(subtaskName);
+    }
+  }
+  return tasks;
+}
+
+function parsePlainTextImport(source) {
+  const lines = source.split(/\r?\n/);
+  const tasks = [];
+  let currentTask = null;
+  for (const originalLine of lines) {
+    if (!originalLine.trim()) continue;
+    const line = decodeImportEntities(originalLine).trim();
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
+    const labeledTask = line.match(/^tarea\s*:\s*(.+)$/i);
+    const bullet = line.match(/^[-*•]\s+(.+)$/);
+    if (heading || labeledTask) {
+      currentTask = { text: cleanImportCell((heading || labeledTask)[1]), subtasks: [] };
+      tasks.push(currentTask);
+    } else if (bullet && currentTask) {
+      const text = cleanImportCell(bullet[1]);
+      if (text) currentTask.subtasks.push(text);
+    } else if (/^\s{2,}/.test(originalLine) && currentTask) {
+      const text = cleanImportCell(line);
+      if (text) currentTask.subtasks.push(text);
+    } else {
+      currentTask = { text: cleanImportCell(line), subtasks: [] };
+      if (currentTask.text) tasks.push(currentTask);
+    }
+  }
+  return tasks;
+}
+
+function parseImportSource(source) {
+  const text = String(source || "").trim();
+  if (!text) return [];
+  const markdownTasks = parseMarkdownImport(text);
+  const tasks = markdownTasks || parseDelimitedImport(text) || parsePlainTextImport(text);
+  return tasks
+    .map(task => ({
+      text: cleanImportCell(task.text),
+      subtasks: (task.subtasks || []).map(item => cleanImportCell(item)).filter(Boolean)
+    }))
+    .filter(task => task.text);
+}
+
+function importTaskBatch(categoryId, dueDate, importedTasks) {
+  const category = getCategory(categoryId);
+  if (!category || !parseDateKey(dueDate) || !Array.isArray(importedTasks) || !importedTasks.length) return false;
+  const now = new Date().toISOString();
+  state.tasks[categoryId] ||= [];
+  for (const importedTask of importedTasks) {
+    state.tasks[categoryId].push({
+      id: makeId(),
+      text: importedTask.text,
+      completed: false,
+      completedAt: null,
+      dueDate,
+      createdAt: now,
+      subtasks: importedTask.subtasks.map(text => ({
+        id: makeId(), text, completed: false, completedAt: null, createdAt: now
+      }))
+    });
+  }
+  filters.category = categoryId;
+  filters.due = "all";
+  filters.urgency = "all";
+  saveState();
+  renderAll();
+  return true;
+}
+
 // Marcar la tarea completa (o pendiente) también marca todas sus subtareas.
 function toggleTask(categoryId, taskId, completed) {
   const task = getTask(categoryId, taskId);
@@ -1420,6 +1613,98 @@ function openCategoryDialog(categoryId = null) {
   document.getElementById("category-name").focus();
 }
 
+let pendingImportTasks = null;
+
+function refreshImportCategoryOptions() {
+  const select = document.getElementById("import-category");
+  const previousValue = select.value;
+  select.replaceChildren(new Option("Seleccionar categoría", ""));
+  for (const category of state.categories) select.add(new Option(category.name, category.id));
+  if (state.categories.some(category => category.id === previousValue)) select.value = previousValue;
+  else if (filters.category !== "all" && getCategory(filters.category)) select.value = filters.category;
+  select.disabled = !state.categories.length;
+}
+
+function clearImportPreview(message = "", isError = false) {
+  pendingImportTasks = null;
+  document.getElementById("import-preview").classList.add("hidden");
+  document.getElementById("import-preview-list").replaceChildren();
+  document.getElementById("import-submit").disabled = true;
+  const feedback = document.getElementById("import-feedback");
+  feedback.textContent = message;
+  feedback.classList.toggle("is-error", isError);
+  feedback.classList.remove("is-success");
+}
+
+function showImportPreview(tasks) {
+  const preview = document.getElementById("import-preview");
+  const list = document.getElementById("import-preview-list");
+  const totalSubtasks = tasks.reduce((total, task) => total + task.subtasks.length, 0);
+  list.replaceChildren();
+  for (const task of tasks) {
+    const item = document.createElement("li");
+    item.className = "import-preview-task";
+    const title = document.createElement("strong");
+    title.textContent = task.text;
+    item.appendChild(title);
+    if (task.subtasks.length) {
+      const children = document.createElement("ul");
+      for (const subtask of task.subtasks) {
+        const child = document.createElement("li");
+        child.textContent = subtask;
+        children.appendChild(child);
+      }
+      item.appendChild(children);
+    } else {
+      const note = document.createElement("span");
+      note.className = "import-preview-no-subtasks";
+      note.textContent = "Sin subtareas";
+      item.appendChild(note);
+    }
+    list.appendChild(item);
+  }
+  document.getElementById("import-preview-summary").textContent = `${pluralize(tasks.length, "tarea principal", "tareas principales")} · ${pluralize(totalSubtasks, "subtarea", "subtareas")}`;
+  preview.classList.remove("hidden");
+  const feedback = document.getElementById("import-feedback");
+  feedback.textContent = "Vista previa lista. La información todavía no se ha guardado.";
+  feedback.classList.remove("is-error");
+  feedback.classList.add("is-success");
+}
+
+function openImportDialog() {
+  const dialog = document.getElementById("import-dialog");
+  const source = document.getElementById("import-source");
+  refreshImportCategoryOptions();
+  source.value = "";
+  document.getElementById("import-date").value = formatDate(dateKey());
+  clearImportPreview("Pega el contenido y selecciona «Ver vista previa».");
+  document.getElementById("import-submit").textContent = "Importar tareas";
+  dialog.showModal();
+  source.focus();
+}
+
+function previewImport() {
+  const source = document.getElementById("import-source").value;
+  const tasks = parseImportSource(source);
+  if (!tasks.length) {
+    clearImportPreview("No se encontraron tareas. Revisa el formato o agrega contenido.", true);
+    return;
+  }
+  if (tasks.length > 200 || tasks.reduce((total, task) => total + task.subtasks.length, 0) > 2000) {
+    clearImportPreview("El límite por importación es de 200 tareas principales y 2.000 subtareas.", true);
+    return;
+  }
+  const invalid = tasks.find(task => task.text.length > MAX_TASK_TITLE || task.subtasks.some(subtask => subtask.length > MAX_TASK_TITLE));
+  if (invalid) {
+    clearImportPreview(`Hay un nombre que supera el máximo de ${MAX_TASK_TITLE} caracteres.`, true);
+    return;
+  }
+  pendingImportTasks = tasks;
+  showImportPreview(tasks);
+  document.getElementById("import-submit").disabled = false;
+  document.getElementById("import-submit").textContent = `Importar ${tasks.length} tareas`;
+}
+
 // ============================================================================
 // 10. NAVEGACIÓN: el trabajo diario ocurre en el Dashboard; Archivados es el historial.
 // ============================================================================
@@ -1454,6 +1739,7 @@ for (const button of document.querySelectorAll(".nav-item")) {
 // Cualquier elemento con data-open-category abre el diálogo de nueva categoría.
 document.addEventListener("click", event => {
   if (event.target.closest("[data-open-category]")) openCategoryDialog(null);
+  else if (event.target.closest("[data-open-import]")) openImportDialog();
 });
 
 board.addEventListener("click", event => {
@@ -1557,6 +1843,38 @@ document.getElementById("dashboard-quick-add-form").addEventListener("submit", e
     dateInput.value = formatDate(dateKey());
     nameInput.focus();
   }
+});
+
+// La vista previa se invalida al cambiar el texto; nunca se importa un borrador distinto al revisado.
+document.getElementById("import-source").addEventListener("input", () => clearImportPreview("El contenido cambió. Vuelve a generar la vista previa antes de importar."));
+document.getElementById("import-preview-button").addEventListener("click", previewImport);
+document.getElementById("import-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!pendingImportTasks) {
+    previewImport();
+    return;
+  }
+  const categoryId = document.getElementById("import-category").value;
+  const dueDate = parseDisplayDate(document.getElementById("import-date").value);
+  if (!getCategory(categoryId)) {
+    clearImportPreview("Selecciona una categoría de destino.", true);
+    document.getElementById("import-category").focus();
+    return;
+  }
+  if (!dueDate) {
+    clearImportPreview("Escribe una fecha válida en formato DD/MM/YYYY.", true);
+    document.getElementById("import-date").focus();
+    return;
+  }
+  const taskCount = pendingImportTasks.length;
+  const subtaskCount = pendingImportTasks.reduce((total, task) => total + task.subtasks.length, 0);
+  if (!importTaskBatch(categoryId, dueDate, pendingImportTasks)) {
+    clearImportPreview("No fue posible importar la información. Revisa la categoría y la fecha.", true);
+    return;
+  }
+  pendingImportTasks = null;
+  document.getElementById("import-dialog").close();
+  alert(`Importación completada: ${pluralize(taskCount, "tarea", "tareas")} y ${pluralize(subtaskCount, "subtarea", "subtareas")}.`);
 });
 
 // Guardar la edición de una tarea; si cambia la categoría, se mueve sin recrearla.
