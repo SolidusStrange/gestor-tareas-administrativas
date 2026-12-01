@@ -1978,12 +1978,13 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 .dashboard-quick-add-title h2 { margin: 0; color: #34414a; font-family: Manrope, sans-serif; font-size: 14px; font-weight: 800; }
 .dashboard-quick-add-form {
   display: grid;
-  grid-template-columns: minmax(145px, .34fr) minmax(160px, 1fr) 112px 32px;
+  grid-template-columns: minmax(135px, .32fr) minmax(112px, .22fr) minmax(150px, 1fr) 112px 32px;
   align-items: center;
   gap: 7px;
   min-width: 0;
 }
 .dashboard-quick-category,
+.dashboard-quick-priority,
 .dashboard-quick-name,
 .dashboard-quick-date {
   width: 100%;
@@ -1998,10 +1999,12 @@ body.app-auth-pending .app-shell { visibility: hidden; }
   font-size: 12px;
   outline: none;
 }
-.dashboard-quick-category { background: #fff; }
+.dashboard-quick-category,
+.dashboard-quick-priority { background: #fff; }
 .dashboard-quick-name::placeholder { color: #aab4ba; }
 .dashboard-quick-date { background: #fff; font-variant-numeric: tabular-nums; }
 .dashboard-quick-category:focus,
+.dashboard-quick-priority:focus,
 .dashboard-quick-name:focus,
 .dashboard-quick-date:focus { border-color: #b9d5cc; box-shadow: 0 0 0 2px rgba(76,149,135,.08); }
 .dashboard-quick-submit { width: 32px; height: 32px; font-size: 19px; }
@@ -2030,12 +2033,13 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 @media (max-width: 760px) {
   .dashboard-quick-add-card { grid-template-columns: 1fr; gap: 7px; padding: 9px 10px; }
   .dashboard-quick-add-title { flex-direction: row; align-items: baseline; gap: 8px; }
-  .dashboard-quick-add-form { grid-template-columns: minmax(0, 1fr) 104px 32px; }
+  .dashboard-quick-add-form { grid-template-columns: 100px minmax(0, 1fr) 104px 32px; }
   .dashboard-quick-category { grid-column: 1 / -1; }
+  .dashboard-quick-priority { grid-column: auto; }
 }
 @media (max-width: 420px) {
-  .dashboard-quick-add-form { grid-template-columns: minmax(0, 1fr) 92px 30px; gap: 5px; }
-  .dashboard-quick-category, .dashboard-quick-name, .dashboard-quick-date { height: 31px; font-size: 11px; }
+  .dashboard-quick-add-form { grid-template-columns: 78px minmax(0, 1fr) 88px 30px; gap: 5px; }
+  .dashboard-quick-category, .dashboard-quick-priority, .dashboard-quick-name, .dashboard-quick-date { height: 31px; font-size: 11px; }
   .dashboard-quick-submit { width: 30px; height: 30px; }
 }
 
@@ -2222,6 +2226,7 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 
 /* Formularios rápidos, filtros, selects y campos de edición. */
 :root[data-theme="dark"] .dashboard-quick-category,
+:root[data-theme="dark"] .dashboard-quick-priority,
 :root[data-theme="dark"] .dashboard-quick-name,
 :root[data-theme="dark"] .dashboard-quick-date,
 :root[data-theme="dark"] .inline-task-name,
@@ -2239,6 +2244,7 @@ body.app-auth-pending .app-shell { visibility: hidden; }
   color: #dce5ea;
 }
 :root[data-theme="dark"] .dashboard-quick-category,
+:root[data-theme="dark"] .dashboard-quick-priority,
 :root[data-theme="dark"] .dashboard-quick-date,
 :root[data-theme="dark"] .new-task-date-wrap { background: #202a31; }
 :root[data-theme="dark"] .dashboard-quick-name::placeholder,
@@ -2248,6 +2254,7 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 :root[data-theme="dark"] .form-field input::placeholder { color: #80909a; }
 :root[data-theme="dark"] select option { background: #20282f; color: #e0e8ed; }
 :root[data-theme="dark"] .dashboard-quick-category:focus,
+:root[data-theme="dark"] .dashboard-quick-priority:focus,
 :root[data-theme="dark"] .dashboard-quick-name:focus,
 :root[data-theme="dark"] .dashboard-quick-date:focus,
 :root[data-theme="dark"] .form-field input:focus,
@@ -2924,7 +2931,7 @@ body.app-auth-pending .app-shell { visibility: hidden; }
 .import-source-field textarea { width: 100%; min-height: 230px; resize: vertical; padding: 11px 12px; border: 1px solid #e1e7e9; border-radius: 7px; outline: 0; background: #fbfcfc; color: #44535d; font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
 .import-source-field textarea:focus { border-color: #8cbcaf; box-shadow: 0 0 0 3px rgba(76,149,135,.1); }
 .import-source-field textarea::placeholder { color: #9aa5ac; }
-.import-options { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .7fr); gap: 12px; }
+.import-options { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, .75fr) minmax(150px, .55fr); gap: 12px; }
 .import-options .form-field { min-width: 0; }
 .import-feedback { min-height: 18px; margin-top: 1px; color: #7c8b93; font-size: 10px; }
 .import-feedback.is-error { color: #c64c57; }
