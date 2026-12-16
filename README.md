@@ -1,6 +1,16 @@
-# Gestor de Tareas — V5.0
+# Gestor de Tareas — V5.1
 
 Aplicación web estática (HTML, CSS y JavaScript, sin build) con Supabase Auth + PostgreSQL. GitHub Pages aloja la interfaz. Cada usuario ve solo sus registros gracias a RLS.
+
+## Qué cambió en la V5.1 (solo interfaz, sin migración SQL)
+
+- **Lista única de tareas hacia abajo** en lugar de una tarjeta por categoría. Cada fila muestra una barra con el color de su categoría y, al final, la categoría como etiqueta.
+- **Cintas por tarea:**
+  - Urgencia: **Urgente** (rojo, alcanzó el plazo de su categoría), **Pendiente** (amarillo, el plazo corre) y **En plazo** (verde, la fecha de referencia aún no llega). Las completadas muestran «Hecha».
+  - Plazo: **Vencida · N d** (la fecha de referencia ya pasó) o **Vence hoy / Vence en N d** (hoy o dentro de los próximos `DUE_SOON_DAYS` = 3 días, constante al inicio de `app.js`).
+- **Filtros combinables:** categoría (barra de etiquetas; el lápiz de cada una la edita), plazo (Vencidas / Por vencer) y urgencia (Urgente / Pendiente / En plazo). Pulsar de nuevo un filtro activo lo quita; «Limpiar filtros» los quita todos.
+- Orden de la lista: pendientes primero, de más a menos urgente, luego por fecha; las completadas al final.
+- Se quitó el arrastre de tareas y categorías (en una lista ordenada automáticamente no tiene sentido). Para mover una tarea de categoría se usa el lápiz de la tarea. El orden de las categorías solo afecta a los desplegables.
 
 ## Qué cambió en la V5.0
 

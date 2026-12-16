@@ -55,7 +55,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="storage-status" id="cloud-status"><span class="status-dot"></span><span id="cloud-status-text">Conectando con Supabase…</span></div>
-        <div class="sidebar-version">CONTROL DE TAREAS · V5.0</div>
+        <div class="sidebar-version">CONTROL DE TAREAS · V5.5</div>
         <button class="logout-button" id="logout-button" type="button">Cerrar sesión</button>
       </div>
     </aside>
@@ -94,28 +94,28 @@
               <div class="group-progress-grid" id="overview-categories"></div>
             </section>
 
-            <section class="analytics-card dashboard-top-card dashboard-risk-card" aria-label="Resumen de urgencias">
+            <section class="analytics-card dashboard-top-card dashboard-risk-card" aria-label="Resumen de prioridades">
               <div class="widget-heading">
-                <div><span class="section-kicker">CONTROL DE PLAZOS</span><h2>Estado de urgencia</h2></div>
+                <div><span class="section-kicker">CONTROL DE PRIORIDAD</span><h2>Prioridad de tareas</h2></div>
                 <span class="widget-info" title="Las tareas completadas no se incluyen en estos indicadores." aria-label="Las tareas completadas no se incluyen en estos indicadores.">i</span>
               </div>
               <!-- Cada nivel de riesgo se representa como un gráfico de torta independiente. -->
               <div class="risk-donut-grid">
                 <div class="status-donut-item yellow-status-card">
-                  <div class="status-donut" id="yellow-donut" role="img" aria-label="0 tareas en observación" style="background: conic-gradient(#e5b13d 0% 0%, var(--chart-track, #edf0f2) 0% 100%);">
+                  <div class="status-donut" id="yellow-donut" role="img" aria-label="0 tareas en precaución" style="background: conic-gradient(var(--risk-yellow) 0% 0%, var(--chart-track) 0% 100%);">
                     <div class="status-donut-hole"><strong id="yellow-count">0</strong><span>tareas</span></div>
                   </div>
                   <div class="status-donut-copy">
-                    <strong>En observación</strong>
+                    <strong>Precaución</strong>
                     <span><b id="yellow-share">0%</b> de pendientes</span>
                   </div>
                 </div>
                 <div class="status-donut-item red-status-card">
-                  <div class="status-donut" id="red-donut" role="img" aria-label="0 tareas críticas" style="background: conic-gradient(#df555d 0% 0%, var(--chart-track, #edf0f2) 0% 100%);">
+                  <div class="status-donut" id="red-donut" role="img" aria-label="0 tareas urgentes" style="background: conic-gradient(var(--risk-red) 0% 0%, var(--chart-track) 0% 100%);">
                     <div class="status-donut-hole"><strong id="red-count">0</strong><span>tareas</span></div>
                   </div>
                   <div class="status-donut-copy">
-                    <strong>Críticas</strong>
+                    <strong>Urgentes</strong>
                     <span><b id="red-share">0%</b> de pendientes</span>
                   </div>
                 </div>
@@ -158,21 +158,58 @@
               <select class="dashboard-quick-category" id="dashboard-quick-category" aria-label="Seleccionar categoría" required>
                 <option value="">Seleccionar categoría</option>
               </select>
+              <select class="dashboard-quick-priority" id="dashboard-quick-priority" aria-label="Prioridad de la tarea">
+                <option value="normal">Normal · Verde</option>
+                <option value="caution">Precaución · Amarillo</option>
+                <option value="urgent">Urgente · Rojo</option>
+              </select>
               <input class="dashboard-quick-name" id="dashboard-quick-name" type="text" maxlength="120" placeholder="Nombre de la tarea..." aria-label="Nombre de la tarea" autocomplete="off" required />
-              <input class="dashboard-quick-date" id="dashboard-quick-date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" aria-label="Fecha de referencia DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" required />
+              <input class="dashboard-quick-date" id="dashboard-quick-date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" aria-label="Fecha de vencimiento DD/MM/YYYY" title="Fecha de vencimiento (DD/MM/YYYY)" pattern="\d{2}/\d{2}/\d{4}" required />
               <button class="inline-add-button dashboard-quick-submit" type="submit" title="Agregar tarea" aria-label="Agregar tarea">+</button>
             </form>
           </section>
 
-          <!-- TABLERO: todas las categorías que crea el usuario, en el orden que él elige (arrastrando). -->
-          <section class="group-section categories-panel" id="categories-board" aria-label="Categorías">
-            <header class="group-section-header">
-              <div class="group-heading-main"><span class="group-heading-mark categories-mark"></span><div><h2>Categorías</h2><p id="categories-summary">0 categorías · 0 tareas</p></div></div>
-              <div class="group-heading-actions">
+          <!-- LISTA DE TAREAS: una sola lista hacia abajo. Cada tarea muestra categoría, vencimiento
+               y prioridad independientes; los filtros se combinan entre sí. -->
+          <section class="tl-panel" id="categories-board" aria-label="Lista de tareas">
+            <header class="tl-header">
+              <div class="tl-title"><h2>Tareas</h2><p id="categories-summary">0 categorías · 0 tareas</p></div>
+              <div class="tl-header-actions">
+                <button class="button button-quiet board-import-button" type="button" id="toggle-all-subtasks" aria-pressed="false" disabled>Expandir todas</button>
+                <button class="button button-quiet board-import-button" type="button" data-open-import>Importar tareas</button>
                 <button class="button button-primary board-add-category" type="button" data-open-category>+ Nueva categoría</button>
               </div>
             </header>
-            <div class="category-grid" id="category-grid"></div>
+
+            <div class="tl-filters" aria-label="Filtros de tareas">
+              <div class="tl-filter-row">
+                <span class="tl-filter-label">Categoría</span>
+                <div class="tl-chips" id="category-bar" role="group" aria-label="Filtrar por categoría"></div>
+              </div>
+              <div class="tl-filter-row">
+                <span class="tl-filter-label">Plazo</span>
+                <div class="tl-chips" role="group" aria-label="Filtrar por plazo">
+                  <button class="tl-chip" type="button" data-filter-due="all" aria-pressed="true">Todas</button>
+                  <button class="tl-chip" type="button" data-filter-due="overdue" aria-pressed="false" title="La fecha de vencimiento ya pasó">Vencidas</button>
+                  <button class="tl-chip" type="button" data-filter-due="soon" aria-pressed="false" title="Vencen hoy o en los próximos días">Por vencer</button>
+                </div>
+              </div>
+              <div class="tl-filter-row">
+                <span class="tl-filter-label">Prioridad</span>
+                <div class="tl-chips" role="group" aria-label="Filtrar por prioridad">
+                  <button class="tl-chip" type="button" data-filter-priority="all" aria-pressed="true">Todas</button>
+                  <button class="tl-chip" type="button" data-filter-priority="urgent" aria-pressed="false"><i class="tl-dot tl-dot--red" aria-hidden="true"></i>Urgente</button>
+                  <button class="tl-chip" type="button" data-filter-priority="caution" aria-pressed="false"><i class="tl-dot tl-dot--yellow" aria-hidden="true"></i>Precaución</button>
+                  <button class="tl-chip" type="button" data-filter-priority="normal" aria-pressed="false"><i class="tl-dot tl-dot--green" aria-hidden="true"></i>Normal</button>
+                </div>
+              </div>
+              <div class="tl-filter-foot">
+                <span id="filter-result-count" aria-live="polite">0 tareas</span>
+                <button class="tl-clear hidden" id="filter-clear" type="button">Limpiar filtros</button>
+              </div>
+            </div>
+
+            <ul class="tl-list" id="category-grid" aria-label="Tareas"></ul>
           </section>
         </section>
 
@@ -186,29 +223,7 @@
     </div>
   </div>
 
-  <!-- PLANTILLAS: tarjeta de categoría y registros archivados. Las tareas y subtareas se dibujan desde app.js. -->
-  <template id="category-template">
-    <article class="category-card">
-      <header class="category-card-header">
-        <div class="category-title-area"><span class="category-icon"></span><div class="category-title-copy"><h3 class="category-title"></h3><p class="category-meta"></p></div></div>
-        <div class="category-header-trailing">
-          <span class="category-priority-indicators"></span>
-          <button class="task-action category-edit-button" type="button" data-action="edit-category" title="Editar categoría" aria-label="Editar categoría"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>
-          <button class="task-action category-collapse-button" type="button" data-action="toggle-category" aria-expanded="true" title="Minimizar categoría" aria-label="Minimizar categoría"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-          <span class="category-drag-handle" role="button" tabindex="0" draggable="true" title="Arrastrar para ordenar (o usa las flechas del teclado)" aria-label="Reordenar categoría: arrastra o usa las flechas del teclado">⠿</span>
-        </div>
-      </header>
-      <div class="category-body">
-        <div class="category-progress-row">
-          <div class="category-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="category-progress-fill"></div></div>
-          <span class="category-percent">0%</span>
-        </div>
-        <div class="category-summary-line"><span class="category-pending-count">0 pendientes</span><span class="category-completed-count">0 hechas</span></div>
-        <ul class="category-task-preview task-list" aria-label="Tareas de la categoría"></ul>
-      </div>
-    </article>
-  </template>
-
+  <!-- PLANTILLAS: registros archivados. La lista de tareas y las subtareas se dibujan desde app.js. -->
   <template id="archive-category-template">
     <section class="archive-category"><header class="archive-category-header"><div><h2 class="archive-category-title"></h2><p class="archive-category-group" hidden></p></div><span class="archive-category-count"></span></header><ul class="archived-list"></ul></section>
   </template>
@@ -216,14 +231,47 @@
     <li class="archived-item"><div class="archived-task-main"><strong class="archived-name"></strong><span class="archived-date"></span><span class="archived-completion"></span></div><div class="archived-task-trailing"><div class="archived-meta"></div><button class="restore-button" type="button">Restaurar</button></div></li>
   </template>
 
+  <!-- MODAL DE IMPORTACIÓN MASIVA: permite crear tareas con sus subtareas desde texto, CSV o tabla Markdown. -->
+  <dialog class="app-dialog import-dialog" id="import-dialog">
+    <form id="import-form">
+      <div class="dialog-heading">
+        <div><span class="section-kicker">IMPORTACIÓN MASIVA</span><h2>Importar tareas y subtareas</h2></div>
+        <button class="dialog-close" type="button" data-close-dialog="import-dialog" aria-label="Cerrar">×</button>
+      </div>
+      <p class="dialog-hint import-intro">Pega una tabla Markdown con los títulos principales en negrita, un TXT con líneas <code># Tarea</code> y <code>- Subtarea</code>, o un CSV con columnas <code>Tarea,Subtarea</code>. En el CSV puedes repetir la tarea principal o dejar su primera celda vacía para continuar agregando subtareas. La categoría, fecha de vencimiento y prioridad seleccionadas se aplicarán a todo el bloque. Primero podrás revisar una vista previa.</p>
+      <label class="form-field import-source-field">
+        <span>Contenido para importar</span>
+        <textarea id="import-source" rows="12" placeholder="# Cuadratura Compras&#10;- Enviar pendiente al hotel&#10;- Realizar cambios&#10;- Cuadrar IVA&#10;&#10;# Cuadratura Ventas&#10;- Ingresar ventas profile" spellcheck="false" required></textarea>
+      </label>
+      <div class="import-options">
+        <label class="form-field"><span>Categoría de destino</span><select id="import-category" required><option value="">Seleccionar categoría</option></select></label>
+        <label class="form-field"><span>Vencimiento para todas las tareas (DD/MM/YYYY)</span><input id="import-date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" required /></label>
+        <label class="form-field"><span>Prioridad inicial</span><select id="import-priority"><option value="normal">Normal · Verde</option><option value="caution">Precaución · Amarillo</option><option value="urgent">Urgente · Rojo</option></select></label>
+      </div>
+      <div id="import-feedback" class="import-feedback" role="status" aria-live="polite"></div>
+      <section id="import-preview" class="import-preview hidden" aria-label="Vista previa de importación">
+        <div class="import-preview-heading"><strong id="import-preview-summary">Vista previa</strong><span>Revisa las tareas antes de guardarlas</span></div>
+        <ul id="import-preview-list" class="import-preview-list"></ul>
+      </section>
+      <div class="dialog-actions dialog-actions-between import-dialog-actions">
+        <button class="button button-quiet" type="button" data-close-dialog="import-dialog">Cancelar</button>
+        <div class="dialog-actions-end">
+          <button class="button button-quiet" id="import-preview-button" type="button">Ver vista previa</button>
+          <button class="button button-primary" id="import-submit" type="submit" disabled>Importar tareas</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <!-- MODAL DE EDICIÓN DE TAREA: nombre, categoría y fecha. -->
   <dialog class="app-dialog" id="task-dialog">
     <form id="task-edit-form">
       <div class="dialog-heading"><div><span class="section-kicker">TAREA</span><h2 id="task-dialog-title">Editar tarea</h2></div><button class="dialog-close" type="button" data-close-dialog="task-dialog" aria-label="Cerrar">×</button></div>
       <label class="form-field"><span>Nombre de la tarea</span><input id="edit-task-name" type="text" maxlength="120" required /></label>
       <label class="form-field"><span>Categoría</span><select id="edit-task-category" required></select></label>
-      <label class="form-field"><span>Fecha de referencia (DD/MM/YYYY)</span><input id="edit-task-date" type="text" inputmode="numeric" maxlength="10" pattern="\d{2}/\d{2}/\d{4}" placeholder="DD/MM/YYYY" title="Usa el formato DD/MM/YYYY" required /></label>
-      <p class="dialog-hint">Si cambias la categoría, la tarea se traslada con sus subtareas y usa el plazo de la nueva categoría.</p>
+      <label class="form-field"><span>Fecha de vencimiento (DD/MM/YYYY)</span><input id="edit-task-date" type="text" inputmode="numeric" maxlength="10" pattern="\d{2}/\d{2}/\d{4}" placeholder="DD/MM/YYYY" title="Usa el formato DD/MM/YYYY" required /></label>
+      <label class="form-field"><span>Prioridad</span><select id="edit-task-priority"><option value="urgent">Urgente · Rojo</option><option value="caution">Precaución · Amarillo</option><option value="normal">Normal · Verde</option></select></label>
+      <p class="dialog-hint">La fecha de vencimiento y la prioridad pertenecen a esta tarea; no dependen del plazo configurado en su categoría.</p>
       <div class="dialog-actions dialog-actions-between"><button class="button button-danger" id="task-delete-button" type="button">Eliminar tarea</button><div class="dialog-actions-end"><button class="button button-quiet" type="button" data-close-dialog="task-dialog">Cancelar</button><button class="button button-primary" type="submit">Guardar cambios</button></div></div>
     </form>
   </dialog>
@@ -233,8 +281,6 @@
     <form id="category-form">
       <div class="dialog-heading"><div><span class="section-kicker">CATEGORÍA</span><h2 id="category-dialog-title">Nueva categoría</h2></div><button class="dialog-close" type="button" data-close-dialog="category-dialog" aria-label="Cerrar">×</button></div>
       <label class="form-field"><span>Nombre de la categoría</span><input id="category-name" type="text" maxlength="40" placeholder="Ej. Contabilidad, Proyectos, Casa…" autocomplete="off" required /></label>
-      <label class="form-field"><span>Plazo de referencia (días)</span><input id="category-days" type="number" min="1" max="3650" value="6" required /></label>
-      <p class="dialog-hint">El plazo define cuándo una tarea pasa de amarillo (en observación) a rojo (crítica).</p>
       <fieldset class="color-field"><legend>Color</legend><div class="color-swatches" id="category-color-options"></div></fieldset>
       <div class="dialog-actions dialog-actions-between"><button class="button button-danger hidden" id="category-delete-button" type="button">Eliminar categoría</button><div class="dialog-actions-end"><button class="button button-quiet" type="button" data-close-dialog="category-dialog">Cancelar</button><button class="button button-primary" id="category-submit" type="submit">Crear categoría</button></div></div>
     </form>
@@ -245,6 +291,6 @@
   <script src="theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=5.5.1"></script>
 </body>
 </html>
