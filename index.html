@@ -163,17 +163,29 @@
                 <option value="caution">Precaución · Amarillo</option>
                 <option value="urgent">Urgente · Rojo</option>
               </select>
+              <select class="dashboard-quick-kind" id="dashboard-quick-kind" aria-label="Tipo de tarea">
+                <option value="general">General</option>
+                <option value="daily">Diaria</option>
+              </select>
               <input class="dashboard-quick-name" id="dashboard-quick-name" type="text" maxlength="120" placeholder="Nombre de la tarea..." aria-label="Nombre de la tarea" autocomplete="off" required />
               <input class="dashboard-quick-date" id="dashboard-quick-date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" aria-label="Fecha de vencimiento DD/MM/YYYY" title="Fecha de vencimiento (DD/MM/YYYY)" pattern="\d{2}/\d{2}/\d{4}" required />
               <button class="inline-add-button dashboard-quick-submit" type="submit" title="Agregar tarea" aria-label="Agregar tarea">+</button>
             </form>
           </section>
 
+          <section class="tl-panel" aria-labelledby="daily-tasks-title">
+            <header class="tl-header">
+              <div class="tl-title"><h2 id="daily-tasks-title">Diario</h2></div>
+            </header>
+            <p class="tl-empty daily-empty" id="daily-tasks-empty" role="status">No hay tareas diarias pendientes.</p>
+            <ul class="tl-list" id="daily-task-list" aria-label="Tareas diarias"></ul>
+          </section>
+
           <!-- LISTA DE TAREAS: una sola lista hacia abajo. Cada tarea muestra categoría, vencimiento
                y prioridad independientes; los filtros se combinan entre sí. -->
-          <section class="tl-panel" id="categories-board" aria-label="Lista de tareas">
+          <section class="tl-panel" id="categories-board" aria-labelledby="general-tasks-title">
             <header class="tl-header">
-              <div class="tl-title"><h2>Tareas</h2><p id="categories-summary">0 categorías · 0 tareas</p></div>
+              <div class="tl-title"><h2 id="general-tasks-title">Tareas generales</h2><p id="categories-summary">0 categorías · 0 tareas</p></div>
               <div class="tl-header-actions">
                 <button class="button button-quiet board-import-button" type="button" id="toggle-all-subtasks" aria-pressed="false" disabled>Expandir todas</button>
                 <button class="button button-quiet board-import-button" type="button" data-open-import>Importar tareas</button>
@@ -209,7 +221,7 @@
               </div>
             </div>
 
-            <ul class="tl-list" id="category-grid" aria-label="Tareas"></ul>
+            <ul class="tl-list" id="category-grid" aria-label="Tareas generales"></ul>
           </section>
         </section>
 

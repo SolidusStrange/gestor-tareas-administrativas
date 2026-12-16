@@ -29,7 +29,9 @@ const ICONS = {
   chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
 };
 
-const board = document.getElementById("category-grid");
+const generalTaskList = document.getElementById("category-grid");
+const dailyTaskList = document.getElementById("daily-task-list");
+const dailyTasksEmpty = document.getElementById("daily-tasks-empty");
 const dashboardView = document.getElementById("dashboard-view");
 const archiveView = document.getElementById("archive-view");
 const archiveCategoryTemplate = document.getElementById("archive-category-template");
@@ -348,8 +350,6 @@ function updateOverview() {
   document.getElementById("overall-progress").setAttribute("aria-valuenow", String(overall));
 
   renderOverviewCategories();
-  document.getElementById("categories-summary").textContent =
-    `${pluralize(state.categories.length, "categoría", "categorías")} · ${pluralize(activeTasks.length, "tarea", "tareas")}`;
   document.getElementById("nav-archived-count").textContent = state.archived.length;
 }
 
@@ -490,7 +490,7 @@ function createCategoryChip(category) {
 }
 
 // Barra de categorías: sirve de filtro (clic) y de acceso a editar cada categoría (lápiz).
-function renderCategoryBar() {
+function renderCategoryBar(generalEntries) {
   const bar = document.getElementById("category-bar");
   bar.replaceChildren();
   if (filters.category !== "all" && !getCategory(filters.category)) filters.category = "all";
@@ -532,10 +532,16 @@ function renderCategoryBar() {
     return pill;
   };
 
-  const pendingTotal = allActiveTasks().filter(({ task }) => !task.completed).length;
+  const pendingByCategory = new Map();
+  let pendingTotal = 0;
+  for (const { task, category } of generalEntries) {
+    if (task.completed) continue;
+    pendingTotal += 1;
+    pendingByCategory.set(category.id, (pendingByCategory.get(category.id) || 0) + 1);
+  }
   bar.appendChild(makePill("all", "Todas", pendingTotal, null));
   for (const category of state.categories) {
-    bar.appendChild(makePill(category.id, category.name, getCategoryTaskStats(category).pending.length, category));
+    bar.appendChild(makePill(category.id, category.name, pendingByCategory.get(category.id) || 0, category));
   }
 }
 
@@ -768,7 +774,7 @@ function refreshQuickAddOptions() {
 // Los textos a medio escribir en "Añadir subtarea" sobreviven a un nuevo dibujado.
 function captureDrafts() {
   const drafts = new Map();
-  for (const input of board.querySelectorAll(".subtask-add-input")) {
+  for (const input of dashboardView.querySelectorAll(".subtask-add-input")) {
     const taskId = input.closest(".tl-row")?.dataset.taskId;
     if (taskId && input.value) drafts.set(taskId, input.value);
   }
@@ -777,7 +783,7 @@ function captureDrafts() {
 
 function restoreDrafts(drafts) {
   for (const [taskId, value] of drafts) {
-    const input = board.querySelector(`.tl-row[data-task-id="${CSS.escape(taskId)}"] .subtask-add-input`);
+    const input = dashboardView.querySelector(`.tl-row[data-task-id="${CSS.escape(taskId)}"] .subtask-add-input`);
     if (input && !input.value) input.value = value;
   }
 }
@@ -788,25 +794,40 @@ function applyPendingFocus() {
   pendingFocus = null;
   let element = null;
   if (target.type === "subtask-add") {
-    element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-input`);
+    element = dashboardView.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-input`);
   } else if (target.type === "subtask-add-trigger") {
-    element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-trigger`);
+    element = dashboardView.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtask-add-trigger`);
   } else if (target.type === "subtasks-toggle") {
-    element = board.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtasks-toggle-button`);
+    element = dashboardView.querySelector(`.tl-row[data-task-id="${CSS.escape(target.taskId)}"] .subtasks-toggle-button`);
   }
   element?.focus({ preventScroll: false });
 }
 
-// Dibuja la lista de tareas aplicando los filtros activos.
+// Las tareas diarias pendientes se muestran en Diario solo durante el día en que se crearon.
+// Al cambiar de fecha, la misma tarea aparece en Generales sin escribir cambios en Supabase.
 function renderTaskList() {
   const drafts = captureDrafts();
-  board.replaceChildren();
-  renderCategoryBar();
+  const today = dateKey();
+  const dailyEntries = [];
+  const generalEntries = [];
+  for (const { task, category } of allActiveTasks()) {
+    const entries = !task.completed && task.dailyDate === today ? dailyEntries : generalEntries;
+    entries.push({ task, category, status: getTaskStatus(task) });
+  }
 
-  const entries = allActiveTasks().map(({ task, category }) => ({ task, category, status: getTaskStatus(task) }));
-  const visible = sortTaskList(entries).filter(({ category, status }) => taskMatchesFilters(category, status));
-
-  for (const { task, category, status } of visible) board.appendChild(renderTask(task, category, status));
+  renderCategoryBar(generalEntries);
+  document.getElementById("categories-summary").textContent =
+    `${pluralize(state.categories.length, "categoría", "categorías")} · ${pluralize(generalEntries.length, "tarea", "tareas")}`;
+  const visible = sortTaskList(generalEntries).filter(({ category, status }) => taskMatchesFilters(category, status));
+  dailyTaskList.replaceChildren();
+  for (const { task, category, status } of sortTaskList(dailyEntries)) {
+    dailyTaskList.appendChild(renderTask(task, category, status));
+  }
+  dailyTasksEmpty.classList.toggle("hidden", dailyEntries.length > 0);
+  generalTaskList.replaceChildren();
+  for (const { task, category, status } of visible) {
+    generalTaskList.appendChild(renderTask(task, category, status));
+  }
   updateBulkSubtasksButton();
 
   if (!visible.length) {
@@ -814,14 +835,14 @@ function renderTaskList() {
     empty.className = "tl-empty";
     if (!state.categories.length) {
       empty.appendChild(renderBoardEmptyState());
-    } else if (!entries.length) {
-      empty.textContent = "Sin tareas. Agrégalas desde «Nueva tarea».";
+    } else if (!generalEntries.length) {
+      empty.textContent = "No hay tareas generales. Agrégalas desde «Nueva tarea».";
     } else {
       empty.textContent = "Ninguna tarea coincide con los filtros elegidos.";
     }
-    board.appendChild(empty);
+    generalTaskList.appendChild(empty);
   }
-  renderFilterState(visible.length, entries.length);
+  renderFilterState(visible.length, generalEntries.length);
   restoreDrafts(drafts);
 }
 
@@ -1025,7 +1046,7 @@ function renderArchive() {
 // 8. OPERACIONES: tareas, subtareas y categorías
 //    Cada función cambia `state`, llama a saveState() (Supabase) y vuelve a dibujar.
 // ============================================================================
-function addTask(categoryId, text, dueDate, priority = "normal") {
+function addTask(categoryId, text, dueDate, priority, dailyDate = null) {
   const category = getCategory(categoryId);
   const title = text.trim().slice(0, MAX_TASK_TITLE);
   if (!category || !parseDateKey(dueDate) || !title) return false;
@@ -1036,6 +1057,7 @@ function addTask(categoryId, text, dueDate, priority = "normal") {
     completed: false,
     completedAt: null,
     dueDate,
+    dailyDate,
     priority: normalizeTaskPriority(priority),
     referenceDate: dueDate,
     createdAt: new Date().toISOString(),
@@ -1760,10 +1782,10 @@ document.addEventListener("click", event => {
   else if (event.target.closest("#toggle-all-subtasks")) toggleAllSubtasks();
 });
 
-board.addEventListener("click", event => {
+dashboardView.addEventListener("click", event => {
   const actionElement = event.target.closest("[data-action]");
-  if (!actionElement || !board.contains(actionElement)) return;
-  const taskItem = actionElement.closest(".tl-row");
+  const taskItem = actionElement?.closest(".tl-row");
+  if (!taskItem) return;
   const taskId = taskItem?.dataset.taskId;
   const categoryId = taskItem?.dataset.categoryId;
 
@@ -1806,7 +1828,7 @@ function submitSubtaskInput(input) {
   addSubtask(taskItem.dataset.categoryId, taskItem.dataset.taskId, text);
 }
 
-board.addEventListener("change", event => {
+dashboardView.addEventListener("change", event => {
   const target = event.target;
   const taskItem = target.closest(".tl-row");
   if (!taskItem) return;
@@ -1820,7 +1842,7 @@ board.addEventListener("change", event => {
   }
 });
 
-board.addEventListener("keydown", event => {
+dashboardView.addEventListener("keydown", event => {
   const target = event.target;
   if (event.isComposing) return;
 
@@ -1836,7 +1858,7 @@ board.addEventListener("keydown", event => {
   }
 });
 
-// Alta rápida: la categoría elegida determina el destino de la tarea.
+// Alta rápida: el tipo de tarea determina en qué lista aparece.
 document.getElementById("dashboard-quick-add-form").addEventListener("submit", event => {
   event.preventDefault();
   const categorySelect = document.getElementById("dashboard-quick-category");
@@ -1857,7 +1879,9 @@ document.getElementById("dashboard-quick-add-form").addEventListener("submit", e
     else dateInput.focus();
     return;
   }
-  if (addTask(categorySelect.value, name, dueDate, prioritySelect.value)) {
+  const kindSelect = document.getElementById("dashboard-quick-kind");
+  const dailyDate = kindSelect.value === "daily" ? dateKey() : null;
+  if (addTask(categorySelect.value, name, dueDate, prioritySelect.value, dailyDate)) {
     nameInput.value = "";
     dateInput.value = formatDate(dateKey());
     prioritySelect.value = "normal";
@@ -2032,6 +2056,10 @@ async function verifySchema() {
   if (taskCheck.error) {
     throw new Error(`No se pudo consultar tasks (incluidas las columnas due_date y priority). Ejecuta primero 06_migration_task_due_date_priority.sql en SQL Editor. Detalle: ${taskCheck.error.message}`);
   }
+  const dailyTaskCheck = await supabaseClient.from("tasks").select("daily_date").limit(1);
+  if (dailyTaskCheck.error) {
+    throw new Error(`No se pudo consultar daily_date. Ejecuta 07_migration_daily_tasks.sql en SQL Editor. Detalle: ${dailyTaskCheck.error.message}`);
+  }
   const subtaskCheck = await supabaseClient.from("subtasks").select("id").limit(1);
   if (subtaskCheck.error) {
     throw new Error(`No se pudo consultar subtasks. Ejecuta primero 05_migration_subtasks_free_categories.sql en SQL Editor. Detalle: ${subtaskCheck.error.message}`);
@@ -2092,6 +2120,7 @@ function mapCloudRowsToState(rows) {
       completed: Boolean(row.completed_at),
       completedAt: timestampFromDatabase(row.completed_at),
       dueDate: row.due_date || row.reference_date,
+      dailyDate: row.daily_date || null,
       priority: normalizeTaskPriority(row.priority),
       referenceDate: row.reference_date || row.due_date,
       createdAt: row.created_at || new Date().toISOString(),
@@ -2132,6 +2161,7 @@ function cloudTaskRow(task, categoryId, sortOrder, archivedInfo = null) {
     title: task.text,
     reference_date: parseDateKey(task.referenceDate) ? task.referenceDate : (parseDateKey(task.dueDate) ? task.dueDate : dateKey()),
     due_date: parseDateKey(task.dueDate) ? task.dueDate : dateKey(),
+    daily_date: task.dailyDate || null,
     priority: normalizeTaskPriority(task.priority),
     completed_at: task.completed ? (timestampToIso(task.completedAt) || new Date().toISOString()) : null,
     archived_at: archivedInfo ? (timestampToIso(archivedInfo.archivedAt) || new Date().toISOString()) : null,
@@ -2219,7 +2249,7 @@ async function persistCloudSnapshot(snapshot) {
   }));
 
   // 2) Tareas. Las archivadas de una categoría eliminada pasan a category_id = null.
-  const taskFields = ["category_id", "title", "reference_date", "due_date", "priority", "completed_at", "archived_at", "archived_category_name", "archived_area", "sort_order", "created_at"];
+  const taskFields = ["category_id", "title", "reference_date", "due_date", "daily_date", "priority", "completed_at", "archived_at", "archived_category_name", "archived_area", "sort_order", "created_at"];
   const previousTaskRows = new Map(cloudTaskRows(baseline).map(row => [row.id, row]));
   const currentTaskRows = cloudTaskRows(snapshot);
   await upsertInChunks("tasks", currentTaskRows.filter(row => !previousTaskRows.has(row.id)));
@@ -2338,7 +2368,7 @@ supabaseClient?.auth.onAuthStateChange(event => {
 async function refreshCloudStateIfIdle() {
   if (!cloudReady || !currentUser || cloudSaveTimer || cloudRefreshInFlight) return;
   const active = document.activeElement;
-  if (active && board.contains(active) && active.matches("input")) return;
+  if (active?.matches(".tl-row input")) return;
   cloudRefreshInFlight = true;
   try {
     await cloudSaveQueue;
