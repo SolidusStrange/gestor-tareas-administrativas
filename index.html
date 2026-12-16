@@ -243,23 +243,34 @@
     <li class="archived-item"><div class="archived-task-main"><strong class="archived-name"></strong><span class="archived-date"></span><span class="archived-completion"></span></div><div class="archived-task-trailing"><div class="archived-meta"></div><button class="restore-button" type="button">Restaurar</button></div></li>
   </template>
 
-  <!-- MODAL DE IMPORTACIÓN MASIVA: permite crear tareas con sus subtareas desde texto, CSV o tabla Markdown. -->
+  <!-- MODAL DE IMPORTACIÓN MASIVA -->
   <dialog class="app-dialog import-dialog" id="import-dialog">
     <form id="import-form">
       <div class="dialog-heading">
         <div><span class="section-kicker">IMPORTACIÓN MASIVA</span><h2>Importar tareas y subtareas</h2></div>
         <button class="dialog-close" type="button" data-close-dialog="import-dialog" aria-label="Cerrar">×</button>
       </div>
-      <p class="dialog-hint import-intro">Pega una tabla Markdown con los títulos principales en negrita, un TXT con líneas <code># Tarea</code> y <code>- Subtarea</code>, o un CSV con columnas <code>Tarea,Subtarea</code>. En el CSV puedes repetir la tarea principal o dejar su primera celda vacía para continuar agregando subtareas. La categoría, fecha de vencimiento y prioridad seleccionadas se aplicarán a todo el bloque. Primero podrás revisar una vista previa.</p>
+      <label class="form-field import-format"><span>Formato</span><select id="import-format">
+        <option value="structured">CSV con datos por tarea</option>
+        <option value="shared">Texto, Markdown o CSV con datos compartidos</option>
+      </select></label>
+      <div id="import-structured-tools">
+        <p class="dialog-hint import-intro">Usa una fila por tarea y separa los campos con punto y coma. Las subtareas son opcionales y se separan con <code>|</code>.</p>
+        <div class="import-tools">
+          <button class="button button-quiet" id="import-copy-prompt" type="button">Copiar instrucciones para IA</button>
+          <label class="form-field import-file-field"><span>Abrir archivo CSV</span><input type="file" id="import-file" accept=".csv,text/csv,text/plain" /></label>
+        </div>
+      </div>
+      <p class="dialog-hint import-intro hidden" id="import-shared-help">Pega texto con líneas <code># Tarea</code> y <code>- Subtarea</code>, una tabla Markdown o un CSV con columnas <code>Tarea,Subtarea</code>. Los datos seleccionados se aplican a todo el lote.</p>
       <label class="form-field import-source-field">
         <span>Contenido para importar</span>
-        <textarea id="import-source" rows="12" placeholder="# Cuadratura Compras&#10;- Enviar pendiente al hotel&#10;- Realizar cambios&#10;- Cuadrar IVA&#10;&#10;# Cuadratura Ventas&#10;- Ingresar ventas profile" spellcheck="false" required></textarea>
+        <textarea id="import-source" rows="9" spellcheck="false" required></textarea>
       </label>
-      <div class="import-options">
+      <fieldset class="import-options hidden" id="import-shared-options" disabled aria-label="Datos compartidos">
         <label class="form-field"><span>Categoría de destino</span><select id="import-category" required><option value="">Seleccionar categoría</option></select></label>
         <label class="form-field"><span>Vencimiento para todas las tareas (DD/MM/YYYY)</span><input id="import-date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" required /></label>
         <label class="form-field"><span>Prioridad inicial</span><select id="import-priority"><option value="normal">Normal · Verde</option><option value="caution">Precaución · Amarillo</option><option value="urgent">Urgente · Rojo</option></select></label>
-      </div>
+      </fieldset>
       <div id="import-feedback" class="import-feedback" role="status" aria-live="polite"></div>
       <section id="import-preview" class="import-preview hidden" aria-label="Vista previa de importación">
         <div class="import-preview-heading"><strong id="import-preview-summary">Vista previa</strong><span>Revisa las tareas antes de guardarlas</span></div>

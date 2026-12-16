@@ -1234,27 +1234,75 @@ function parseImportSource(source) {
     .filter(task => task.text);
 }
 
-function importTaskBatch(categoryId, dueDate, priority, importedTasks) {
-  const category = getCategory(categoryId);
-  if (!category || !parseDateKey(dueDate) || !Array.isArray(importedTasks) || !importedTasks.length) return false;
-  const now = new Date().toISOString();
-  state.tasks[categoryId] ||= [];
+const IMPORT_CSV_HEADER = "Tarea;Categoría;Fecha límite;Urgencia;Tipo;Subtareas";
+const IMPORT_CSV_ROW = /^(?:[ \t]*"(?:[^"]|"")*"[ \t]*|[^";]*)(?:;(?:[ \t]*"(?:[^"]|"")*"[ \t]*|[^";]*)){5}$/;
+
+function normalizeImportLabel(value) {
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+function parseStructuredImport(source) {
+  const unwrapped = source.trim().match(/^```(?:csv|text)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+  const lines = (unwrapped ? unwrapped[1] : source).trim().split(/\r?\n/);
+  const header = normalizeImportLabel(lines[0].split(";").map(cell => cell.trim()).join(";"));
+  if (header !== normalizeImportLabel(IMPORT_CSV_HEADER)) {
+    throw new Error(`Usa este encabezado: ${IMPORT_CSV_HEADER}.`);
+  }
+
+  const categoryKey = name => normalizeCategoryName(name).normalize("NFC").toLocaleLowerCase("es-CL");
+  const categories = new Map(state.categories.map(category => [categoryKey(category.name), category]));
+  const priorities = new Map(["normal", "caution", "urgent"].map(priority => [normalizeImportLabel(TASK_PRIORITIES[priority].label), priority]));
+  const tasks = [];
+  for (const [index, line] of lines.entries()) {
+    if (index === 0 || !line.trim()) continue;
+    const rowLabel = `Fila ${index + 1}`;
+    if (!IMPORT_CSV_ROW.test(line.trim())) {
+      throw new Error(`${rowLabel}: se esperaban seis campos separados por punto y coma. Revisa los separadores y las comillas.`);
+    }
+    const [text, categoryName, date, priorityLabel, kindLabel, subtasksText] = splitDelimitedImportLine(line, ";");
+    const category = categories.get(categoryKey(categoryName));
+    const dueDate = parseDisplayDate(date) || (parseDateKey(date) ? date : null);
+    const priority = priorities.get(normalizeImportLabel(priorityLabel));
+    const kind = normalizeImportLabel(kindLabel);
+    if (!text) throw new Error(`${rowLabel}: escribe el nombre de la tarea.`);
+    if (!category) throw new Error(`${rowLabel}: la categoría «${categoryName}» no existe. Usa un nombre de categoría del gestor.`);
+    if (!dueDate) throw new Error(`${rowLabel}: «${date}» no es una fecha válida. Usa DD/MM/AAAA.`);
+    if (!priority) throw new Error(`${rowLabel}: la urgencia debe ser Normal, Precaución o Urgente.`);
+    if (kind !== "diaria" && kind !== "general") throw new Error(`${rowLabel}: el tipo debe ser Diaria o General.`);
+    const subtasks = subtasksText.split("|").map(value => value.trim()).filter(Boolean);
+    if (text.length > MAX_TASK_TITLE || subtasks.some(subtask => subtask.length > MAX_TASK_TITLE)) {
+      throw new Error(`${rowLabel}: los nombres admiten hasta ${MAX_TASK_TITLE} caracteres.`);
+    }
+    tasks.push({ text, categoryId: category.id, dueDate, priority, daily: kind === "diaria", subtasks });
+  }
+  return tasks;
+}
+
+function importTaskBatch(importedTasks) {
+  if (!importedTasks.length || importedTasks.some(task => !getCategory(task.categoryId) || !parseDateKey(task.dueDate))) return false;
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const today = dateKey(now);
   for (const importedTask of importedTasks) {
+    const { categoryId, dueDate, priority, daily } = importedTask;
+    state.tasks[categoryId] ||= [];
     state.tasks[categoryId].push({
       id: makeId(),
       text: importedTask.text,
       completed: false,
       completedAt: null,
       dueDate,
-      priority: normalizeTaskPriority(priority),
+      dailyDate: daily ? today : null,
+      priority,
       referenceDate: dueDate,
-      createdAt: now,
+      createdAt,
       subtasks: importedTask.subtasks.map(text => ({
-        id: makeId(), text, completed: false, completedAt: null, createdAt: now
+        id: makeId(), text, completed: false, completedAt: null, createdAt
       }))
     });
   }
-  filters.category = categoryId;
+  const firstCategoryId = importedTasks[0].categoryId;
+  filters.category = importedTasks.every(task => task.categoryId === firstCategoryId) ? firstCategoryId : "all";
   filters.due = "all";
   filters.priority = "all";
   saveState();
@@ -1651,7 +1699,49 @@ function openCategoryDialog(categoryId = null) {
   document.getElementById("category-name").focus();
 }
 
+const importDialog = document.getElementById("import-dialog");
+const importForm = document.getElementById("import-form");
+const importFormat = document.getElementById("import-format");
+const importSource = document.getElementById("import-source");
+const importFile = document.getElementById("import-file");
 let pendingImportTasks = null;
+
+function updateImportFormat() {
+  const structured = importFormat.value === "structured";
+  const shared = document.getElementById("import-shared-options");
+  shared.disabled = structured;
+  shared.classList.toggle("hidden", structured);
+  document.getElementById("import-shared-help").classList.toggle("hidden", structured);
+  document.getElementById("import-structured-tools").classList.toggle("hidden", !structured);
+  importSource.placeholder = structured
+    ? `${IMPORT_CSV_HEADER}\nRevisar informe;Operaciones;${formatDate(dateKey())};Urgente;Diaria;Reunir anexos|Enviar borrador`
+    : "# Revisar informe\n- Reunir anexos\n- Enviar borrador";
+}
+
+function sharedImportTasks(source) {
+  const categoryId = document.getElementById("import-category").value;
+  const dueDate = parseDisplayDate(document.getElementById("import-date").value);
+  const priority = document.getElementById("import-priority").value;
+  if (!getCategory(categoryId)) throw new Error("Selecciona la categoría de destino.");
+  if (!dueDate) throw new Error("Escribe una fecha válida en formato DD/MM/AAAA.");
+  return parseImportSource(source).map(task => ({ ...task, categoryId, dueDate, priority, daily: false }));
+}
+
+function buildImportPrompt() {
+  const categories = state.categories.map(category => category.name);
+  return [
+    "Convierte las tareas que te daré en un CSV UTF-8 separado por punto y coma. Devuelve solo el CSV y usa este encabezado exacto:",
+    IMPORT_CSV_HEADER,
+    "Una fila por tarea. Usa DD/MM/AAAA para Fecha límite, Normal, Precaución o Urgente para Urgencia y Diaria o General para Tipo.",
+    "Escribe los nombres de categoría tal como aparecen en la lista. Pregúntame por los datos que falten.",
+    categories.length ? `Categorías disponibles: ${JSON.stringify(categories)}` : "Pregúntame cuáles son mis categorías.",
+    "Separa las subtareas con |. Si no hay, deja el último campo vacío y conserva el punto y coma final.",
+    'Si un campo contiene punto y coma o comillas, enciérralo entre comillas dobles y duplica las comillas internas. No uses saltos de línea dentro de un campo.',
+    `Limita cada nombre de tarea o subtarea a ${MAX_TASK_TITLE} caracteres.`,
+    "",
+    "Mis tareas:",
+  ].join("\n");
+}
 
 function refreshImportCategoryOptions() {
   const select = document.getElementById("import-category");
@@ -1685,6 +1775,10 @@ function showImportPreview(tasks) {
     const title = document.createElement("strong");
     title.textContent = task.text;
     item.appendChild(title);
+    const details = document.createElement("p");
+    details.className = "import-preview-meta";
+    details.textContent = [getCategory(task.categoryId).name, formatDate(task.dueDate), TASK_PRIORITIES[task.priority].label, task.daily ? "Diaria" : "General"].join(" · ");
+    item.appendChild(details);
     if (task.subtasks.length) {
       const children = document.createElement("ul");
       for (const subtask of task.subtasks) {
@@ -1693,11 +1787,6 @@ function showImportPreview(tasks) {
         children.appendChild(child);
       }
       item.appendChild(children);
-    } else {
-      const note = document.createElement("span");
-      note.className = "import-preview-no-subtasks";
-      note.textContent = "Sin subtareas";
-      item.appendChild(note);
     }
     list.appendChild(item);
   }
@@ -1710,21 +1799,26 @@ function showImportPreview(tasks) {
 }
 
 function openImportDialog() {
-  const dialog = document.getElementById("import-dialog");
-  const source = document.getElementById("import-source");
   refreshImportCategoryOptions();
-  source.value = "";
+  importSource.value = "";
+  importFile.value = "";
+  updateImportFormat();
   document.getElementById("import-date").value = formatDate(dateKey());
   document.getElementById("import-priority").value = "normal";
   clearImportPreview("Pega el contenido y selecciona «Ver vista previa».");
   document.getElementById("import-submit").textContent = "Importar tareas";
-  dialog.showModal();
-  source.focus();
+  importDialog.showModal();
+  importSource.focus();
 }
 
 function previewImport() {
-  const source = document.getElementById("import-source").value;
-  const tasks = parseImportSource(source);
+  let tasks;
+  try {
+    tasks = importFormat.value === "structured" ? parseStructuredImport(importSource.value) : sharedImportTasks(importSource.value);
+  } catch (error) {
+    clearImportPreview(error.message, true);
+    return;
+  }
   if (!tasks.length) {
     clearImportPreview("No se encontraron tareas. Revisa el formato o agrega contenido.", true);
     return;
@@ -1890,36 +1984,59 @@ document.getElementById("dashboard-quick-add-form").addEventListener("submit", e
 });
 
 // La vista previa se invalida al cambiar el texto; nunca se importa un borrador distinto al revisado.
-document.getElementById("import-source").addEventListener("input", () => clearImportPreview("El contenido cambió. Vuelve a generar la vista previa antes de importar."));
+importForm.addEventListener("input", event => {
+  if (event.target === importFile) return;
+  if (event.target === importFormat) {
+    updateImportFormat();
+    importFile.value = "";
+  }
+  clearImportPreview();
+});
+importFile.addEventListener("change", async () => {
+  const file = importFile.files[0];
+  if (!file) return;
+  clearImportPreview();
+  const previousSource = importSource.value;
+  try {
+    const contents = await file.text();
+    if (!importDialog.open || importFile.files[0] !== file || importSource.value !== previousSource) return;
+    importSource.value = contents;
+    previewImport();
+  } catch (_) {
+    if (importDialog.open && importFile.files[0] === file) clearImportPreview("No se pudo leer el archivo. Prueba pegando el contenido.", true);
+  } finally {
+    if (importFile.files[0] === file) importFile.value = "";
+  }
+});
+document.getElementById("import-copy-prompt").addEventListener("click", async () => {
+  const prompt = buildImportPrompt();
+  try {
+    await navigator.clipboard.writeText(prompt);
+    if (!importDialog.open) return;
+    const feedback = document.getElementById("import-feedback");
+    feedback.classList.remove("is-error");
+    feedback.classList.add("is-success");
+    feedback.textContent = "Instrucciones copiadas.";
+  } catch (_) {
+    window.prompt("Copia estas instrucciones para la IA", prompt);
+  }
+});
 document.getElementById("import-preview-button").addEventListener("click", previewImport);
-document.getElementById("import-form").addEventListener("submit", event => {
+importForm.addEventListener("submit", event => {
   event.preventDefault();
   if (!pendingImportTasks) {
     previewImport();
     return;
   }
-  const categoryId = document.getElementById("import-category").value;
-  const dueDate = parseDisplayDate(document.getElementById("import-date").value);
-  const priority = document.getElementById("import-priority").value;
-  if (!getCategory(categoryId)) {
-    clearImportPreview("Selecciona una categoría de destino.", true);
-    document.getElementById("import-category").focus();
-    return;
-  }
-  if (!dueDate) {
-    clearImportPreview("Escribe una fecha válida en formato DD/MM/YYYY.", true);
-    document.getElementById("import-date").focus();
-    return;
-  }
   const taskCount = pendingImportTasks.length;
   const subtaskCount = pendingImportTasks.reduce((total, task) => total + task.subtasks.length, 0);
-  if (!importTaskBatch(categoryId, dueDate, priority, pendingImportTasks)) {
-    clearImportPreview("No fue posible importar la información. Revisa la categoría y la fecha.", true);
+  if (!importTaskBatch(pendingImportTasks)) {
+    clearImportPreview("No se pudo importar el lote. Revisa las categorías y genera otra vista previa.", true);
     return;
   }
   pendingImportTasks = null;
-  document.getElementById("import-dialog").close();
-  alert(`Importación completada: ${pluralize(taskCount, "tarea", "tareas")} y ${pluralize(subtaskCount, "subtarea", "subtareas")}.`);
+  importDialog.close();
+  alert(`Se agregaron ${pluralize(taskCount, "tarea", "tareas")} y ${pluralize(subtaskCount, "subtarea", "subtareas")}.`);
 });
 
 // Guardar la edición de una tarea; si cambia la categoría, se mueve sin recrearla.
