@@ -834,12 +834,12 @@ function renderRiskMetric(level, count, pendingTotal) {
   const countNode = document.getElementById(`${level}-count`);
   const shareNode = document.getElementById(`${level}-share`);
   const donut = document.getElementById(`${level}-donut`);
-  const color = level === "red" ? "#df555d" : "#e5b13d";
+  const color = level === "red" ? "var(--risk-red)" : "var(--risk-yellow)";
   if (!countNode || !shareNode || !donut) return;
 
   countNode.textContent = String(count);
   shareNode.textContent = `${percent}%`;
-  donut.style.background = `conic-gradient(${color} 0% ${percent}%, var(--chart-track, #edf0f2) ${percent}% 100%)`;
+  donut.style.background = `conic-gradient(${color} 0% ${percent}%, var(--chart-track) ${percent}% 100%)`;
   const label = level === "red" ? "tareas críticas" : "tareas en observación";
   donut.setAttribute("aria-label", `${count} ${label}, ${percent}% de las tareas pendientes`);
 }

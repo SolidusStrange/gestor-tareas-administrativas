@@ -28,7 +28,7 @@
       button.title = isDark ? "Cambiar a modo claro" : "Cambiar a modo nocturno";
       if (label) label.textContent = isDark ? "Modo claro" : "Modo nocturno";
     });
-    if (themeColorMeta) themeColorMeta.setAttribute("content", isDark ? "#151b20" : "#f3f5f7");
+    if (themeColorMeta) themeColorMeta.content = getComputedStyle(root).getPropertyValue("--page").trim();
   }
 
   function applyTheme(theme, persist = true) {
